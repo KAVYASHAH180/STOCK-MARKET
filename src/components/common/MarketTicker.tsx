@@ -1,18 +1,34 @@
 import React from 'react';
 import { MarketIndex } from '../../types/stock';
+import { MarketStatusInfo } from '../../services/marketEngine';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 
 interface MarketTickerProps {
   indices: MarketIndex[];
   onSelectIndex?: (index: MarketIndex) => void;
+  marketStatus: MarketStatusInfo;
+  isSimulating: boolean;
 }
 
-export const MarketTicker: React.FC<MarketTickerProps> = ({ indices, onSelectIndex }) => {
+export const MarketTicker: React.FC<MarketTickerProps> = ({ 
+  indices, 
+  onSelectIndex,
+  marketStatus,
+  isSimulating
+}) => {
   return (
     <div className="bg-[#0D111A] border-b border-[#1E293B] text-xs select-none overflow-x-auto py-1.5 px-3 flex items-center gap-6 whitespace-nowrap shadow-inner">
-      <div className="flex items-center gap-1.5 text-[#38BDF8] font-bold tracking-wider shrink-0 uppercase pr-2 border-r border-[#1E293B]">
-        <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>NSE & BSE LIVE</span>
+      <div className="flex items-center gap-1.5 font-bold tracking-wider shrink-0 uppercase pr-2 border-r border-[#1E293B]">
+        <span className={`inline-block w-2 h-2 rounded-full ${
+          marketStatus.isOpen
+            ? 'bg-emerald-500 animate-pulse'
+            : isSimulating
+            ? 'bg-amber-400 animate-pulse'
+            : 'bg-red-500'
+        }`}></span>
+        <span className={marketStatus.isOpen ? 'text-[#38BDF8]' : isSimulating ? 'text-amber-400' : 'text-slate-400'}>
+          {marketStatus.isOpen ? 'NSE & BSE LIVE' : isSimulating ? 'SIMULATED FEED' : 'NSE / BSE CLOSED'}
+        </span>
       </div>
 
       <div className="flex items-center gap-6">

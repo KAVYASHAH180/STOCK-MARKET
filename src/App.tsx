@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { StockQuote, MarketIndex } from './types/stock';
 import { PortfolioHolding } from './types/portfolio';
-import { marketEngine } from './services/marketEngine';
+import { marketEngine, getIndianMarketStatus, MarketStatusInfo } from './services/marketEngine';
 import { StorageService } from './services/storageService';
 import { Header, ActiveTab } from './components/common/Header';
 import { MarketTicker } from './components/common/MarketTicker';
@@ -40,11 +40,13 @@ export const App: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isWatchlistCollapsed, setIsWatchlistCollapsed] = useState<boolean>(false);
   const [watchlistFilter, setWatchlistFilter] = useState<'ALL' | 'NIFTY50' | 'FNO' | 'GAINERS' | 'LOSERS'>('ALL');
+  const [marketStatus, setMarketStatus] = useState<MarketStatusInfo>(getIndianMarketStatus());
+  const [isSimulating, setIsSimulating] = useState<boolean>(marketEngine.isSimulationActive());
 
   // Portfolio state
   const [holdings, setHoldings] = useState<PortfolioHolding[]>(StorageService.getHoldings());
 
-  // Subscribe to real-time market ticks
+  // Subscribe to real-time market ticks & status
   useEffect(() => {
     const unsubStock = marketEngine.subscribeStockTicks(updatedStock => {
       setStocks(prev => prev.map(s => s.symbol === updatedStock.symbol ? updatedStock : s));
@@ -54,9 +56,20 @@ export const App: React.FC = () => {
       setIndices(prev => prev.map(idx => idx.symbol === updatedIndex.symbol ? updatedIndex : idx));
     });
 
+    const unsubStatus = marketEngine.subscribeStatus((status, simActive) => {
+      setMarketStatus(status);
+      setIsSimulating(simActive);
+    });
+
+    const clockTimer = setInterval(() => {
+      setMarketStatus(getIndianMarketStatus());
+    }, 5000);
+
     return () => {
       unsubStock();
       unsubIndex();
+      unsubStatus();
+      clearInterval(clockTimer);
     };
   }, []);
 
@@ -104,6 +117,8 @@ export const App: React.FC = () => {
       <MarketTicker
         indices={indices}
         onSelectIndex={() => {}}
+        marketStatus={marketStatus}
+        isSimulating={isSimulating}
       />
 
       {/* 2. Main Terminal Header & Tabs */}
@@ -112,6 +127,9 @@ export const App: React.FC = () => {
         setActiveTab={setActiveTab}
         activeStock={activeStock}
         onOpenSearch={() => setIsSearchOpen(true)}
+        marketStatus={marketStatus}
+        isSimulating={isSimulating}
+        onToggleSimulation={enabled => marketEngine.setSimulationMode(enabled)}
       />
 
       {/* 3. Terminal Body: Watchlist Sidebar + Main Workspace */}

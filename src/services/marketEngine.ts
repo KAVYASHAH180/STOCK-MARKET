@@ -2,20 +2,126 @@ import { OHLCV, StockQuote, MarketIndex, Timeframe } from '../types/stock';
 import { NSE_STOCKS } from '../data/nseStocks';
 import { INITIAL_INDICES } from '../data/indices';
 
+export interface MarketStatusInfo {
+  isOpen: boolean;
+  state: 'OPEN' | 'CLOSED' | 'PRE_MARKET' | 'POST_MARKET';
+  label: string;
+  reason: string;
+  nextOpenText: string;
+  istTime: string;
+}
+
+export function getIndianMarketStatus(): MarketStatusInfo {
+  // Current time converted to IST (UTC+5:30)
+  const now = new Date();
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const istDate = new Date(utc + 3600000 * 5.5);
+
+  const day = istDate.getDay(); // 0 = Sunday, 6 = Saturday
+  const hours = istDate.getHours();
+  const minutes = istDate.getMinutes();
+  const totalMinutes = hours * 60 + minutes;
+
+  const istTime = istDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+
+  const isWeekend = day === 0 || day === 6;
+  const dayName = isWeekend ? (day === 0 ? 'Sunday' : 'Saturday') : 'Weekday';
+
+  // Trading schedule in IST:
+  // Pre-market: 09:00 (540 min) to 09:15 (555 min)
+  // Normal Market: 09:15 (555 min) to 15:30 (930 min)
+  // Post-market: 15:40 (940 min) to 16:00 (960 min)
+  if (isWeekend) {
+    return {
+      isOpen: false,
+      state: 'CLOSED',
+      label: `MARKET CLOSED (${dayName})`,
+      reason: `NSE & BSE are closed on weekends (${dayName}).`,
+      nextOpenText: 'Opens Monday at 09:15 AM IST',
+      istTime
+    };
+  }
+
+  if (totalMinutes >= 540 && totalMinutes < 555) {
+    return {
+      isOpen: false,
+      state: 'PRE_MARKET',
+      label: 'PRE-MARKET CALL AUCTION',
+      reason: 'Pre-market price discovery session (09:00 - 09:15 IST).',
+      nextOpenText: 'Normal trading opens at 09:15 AM IST',
+      istTime
+    };
+  }
+
+  if (totalMinutes >= 555 && totalMinutes <= 930) {
+    return {
+      isOpen: true,
+      state: 'OPEN',
+      label: 'NSE & BSE LIVE',
+      reason: 'Normal live trading session (09:15 - 15:30 IST).',
+      nextOpenText: 'Closes today at 03:30 PM IST',
+      istTime
+    };
+  }
+
+  if (totalMinutes > 930 && totalMinutes <= 960) {
+    return {
+      isOpen: false,
+      state: 'POST_MARKET',
+      label: 'POST-MARKET SESSION',
+      reason: 'Post-closing price settlement session (15:40 - 16:00 IST).',
+      nextOpenText: 'Opens next trading day at 09:15 AM IST',
+      istTime
+    };
+  }
+
+  return {
+    isOpen: false,
+    state: 'CLOSED',
+    label: 'MARKET CLOSED',
+    reason: 'Outside regular trading hours (09:15 - 15:30 IST).',
+    nextOpenText: 'Opens next trading day at 09:15 AM IST',
+    istTime
+  };
+}
+
 type TickListener = (updatedStock: StockQuote) => void;
 type IndexTickListener = (updatedIndex: MarketIndex) => void;
+type StatusListener = (status: MarketStatusInfo, isSimulating: boolean) => void;
 
 class MarketEngine {
   private stocks: Map<string, StockQuote> = new Map();
   private indices: Map<string, MarketIndex> = new Map();
   private stockListeners: Set<TickListener> = new Set();
   private indexListeners: Set<IndexTickListener> = new Set();
+  private statusListeners: Set<StatusListener> = new Set();
   private timer: any = null;
+  private simulationEnabled: boolean = false; // Off by default when market is closed
 
   constructor() {
     NSE_STOCKS.forEach(stock => this.stocks.set(stock.symbol, { ...stock }));
     INITIAL_INDICES.forEach(idx => this.indices.set(idx.symbol, { ...idx }));
-    this.startSimulation();
+    
+    // Auto-enable simulation if market is live during weekdays
+    const status = getIndianMarketStatus();
+    this.simulationEnabled = status.isOpen;
+    if (this.simulationEnabled) {
+      this.startSimulation();
+    }
+  }
+
+  public isSimulationActive(): boolean {
+    return this.simulationEnabled;
+  }
+
+  public setSimulationMode(enabled: boolean): void {
+    this.simulationEnabled = enabled;
+    if (enabled) {
+      this.startSimulation();
+    } else {
+      this.stopSimulation();
+    }
+    this.notifyStatus();
   }
 
   public getStocks(): StockQuote[] {
@@ -44,27 +150,47 @@ class MarketEngine {
     return () => this.indexListeners.delete(listener);
   }
 
+  public subscribeStatus(listener: StatusListener): () => void {
+    this.statusListeners.add(listener);
+    listener(getIndianMarketStatus(), this.simulationEnabled);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  private notifyStatus() {
+    const status = getIndianMarketStatus();
+    this.statusListeners.forEach(listener => listener(status, this.simulationEnabled));
+  }
+
   private startSimulation() {
     if (this.timer) return;
     
-    // Simulate real-time market ticks every 1.2 seconds
+    // Simulate ticks every 1.2 seconds when simulation is enabled
     this.timer = setInterval(() => {
+      if (!this.simulationEnabled) {
+        this.stopSimulation();
+        return;
+      }
       this.tickRandomStock();
       this.tickRandomIndex();
     }, 1200);
+  }
+
+  private stopSimulation() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
   }
 
   private tickRandomStock() {
     const stockList = Array.from(this.stocks.values());
     if (stockList.length === 0) return;
     
-    // Pick 2-3 stocks to tick
     const count = Math.floor(Math.random() * 3) + 1;
     for (let i = 0; i < count; i++) {
       const stock = stockList[Math.floor(Math.random() * stockList.length)];
       if (!stock) continue;
 
-      // Realistic tick delta between -0.3% and +0.3%
       const volatility = stock.beta * 0.002;
       const deltaPercent = (Math.random() - 0.48) * volatility;
       const priceDelta = stock.ltp * deltaPercent;
@@ -125,8 +251,7 @@ class MarketEngine {
     const ohlcv: OHLCV[] = [];
     const now = new Date();
     
-    // Determine interval step in milliseconds
-    let stepMs = 24 * 60 * 60 * 1000; // 1D default
+    let stepMs = 24 * 60 * 60 * 1000;
     if (timeframe === '1m') stepMs = 60 * 1000;
     else if (timeframe === '5m') stepMs = 5 * 60 * 1000;
     else if (timeframe === '15m') stepMs = 15 * 60 * 1000;
@@ -134,18 +259,11 @@ class MarketEngine {
     else if (timeframe === '1W') stepMs = 7 * 24 * 60 * 60 * 1000;
     else if (timeframe === '1M') stepMs = 30 * 24 * 60 * 60 * 1000;
 
-    // Seeded walk backwards from current price
     let close = currentPrice;
     const tempCandles: { time: string; open: number; high: number; low: number; close: number; volume: number }[] = [];
 
     for (let i = 0; i < count; i++) {
       const timeDate = new Date(now.getTime() - (count - 1 - i) * stepMs);
-      
-      // Skip weekends for daily/weekly/monthly
-      const day = timeDate.getDay();
-      if ((timeframe === '1D' || timeframe === '1W' || timeframe === '1M') && (day === 0 || day === 6)) {
-        // adjust date if needed
-      }
 
       const formattedTime = (timeframe === '1D' || timeframe === '1W' || timeframe === '1M')
         ? timeDate.toISOString().split('T')[0]
