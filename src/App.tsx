@@ -1,0 +1,338 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { StockQuote, MarketIndex } from './types/stock';
+import { PortfolioHolding } from './types/portfolio';
+import { marketEngine } from './services/marketEngine';
+import { StorageService } from './services/storageService';
+import { Header, ActiveTab } from './components/common/Header';
+import { MarketTicker } from './components/common/MarketTicker';
+import { StockSearchModal } from './components/common/StockSearchModal';
+import { TradingChart } from './components/chart/TradingChart';
+import { RatiosCard } from './components/fundamentals/RatiosCard';
+import { FinancialsView } from './components/fundamentals/FinancialsView';
+import { PeerComparison } from './components/fundamentals/PeerComparison';
+import { ShareholdingChart } from './components/fundamentals/ShareholdingChart';
+import { DealsAndFilings } from './components/fundamentals/DealsAndFilings';
+import { OptionChainView } from './components/options/OptionChainView';
+import { StockScreener } from './components/screener/StockScreener';
+import { PortfolioManager } from './components/portfolio/PortfolioManager';
+import { HealthReportCard } from './components/ai/HealthReportCard';
+import { PatternScanner } from './components/ai/PatternScanner';
+import { AiAssistant } from './components/ai/AiAssistant';
+import { SectorHeatmap } from './components/market/SectorHeatmap';
+import { GlobalMarkets } from './components/market/GlobalMarkets';
+import { NewsAndEvents } from './components/market/NewsAndEvents';
+import { 
+  TrendingUp, 
+  TrendingDown, 
+  Search, 
+  ShieldAlert, 
+  Sparkles, 
+  SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-react';
+
+export const App: React.FC = () => {
+  const [stocks, setStocks] = useState<StockQuote[]>(marketEngine.getStocks());
+  const [indices, setIndices] = useState<MarketIndex[]>(marketEngine.getIndices());
+  const [activeStockSymbol, setActiveStockSymbol] = useState<string>('RELIANCE');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('chart');
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [isWatchlistCollapsed, setIsWatchlistCollapsed] = useState<boolean>(false);
+  const [watchlistFilter, setWatchlistFilter] = useState<'ALL' | 'NIFTY50' | 'FNO' | 'GAINERS' | 'LOSERS'>('ALL');
+
+  // Portfolio state
+  const [holdings, setHoldings] = useState<PortfolioHolding[]>(StorageService.getHoldings());
+
+  // Subscribe to real-time market ticks
+  useEffect(() => {
+    const unsubStock = marketEngine.subscribeStockTicks(updatedStock => {
+      setStocks(prev => prev.map(s => s.symbol === updatedStock.symbol ? updatedStock : s));
+    });
+
+    const unsubIndex = marketEngine.subscribeIndexTicks(updatedIndex => {
+      setIndices(prev => prev.map(idx => idx.symbol === updatedIndex.symbol ? updatedIndex : idx));
+    });
+
+    return () => {
+      unsubStock();
+      unsubIndex();
+    };
+  }, []);
+
+  // Keyboard shortcut Ctrl+K for search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Quotes Map
+  const quotesMap = useMemo(() => {
+    const map = new Map<string, StockQuote>();
+    stocks.forEach(s => map.set(s.symbol, s));
+    return map;
+  }, [stocks]);
+
+  const activeStock = quotesMap.get(activeStockSymbol) || stocks[0];
+
+  // Watchlist filtering
+  const filteredWatchlist = useMemo(() => {
+    if (watchlistFilter === 'NIFTY50') return stocks.filter(s => s.isNifty50);
+    if (watchlistFilter === 'FNO') return stocks.filter(s => s.isFno);
+    if (watchlistFilter === 'GAINERS') return [...stocks].sort((a, b) => b.changePercent - a.changePercent).slice(0, 10);
+    if (watchlistFilter === 'LOSERS') return [...stocks].sort((a, b) => a.changePercent - b.changePercent).slice(0, 10);
+    return stocks;
+  }, [stocks, watchlistFilter]);
+
+  const handleSelectStock = (stock: StockQuote) => {
+    setActiveStockSymbol(stock.symbol);
+  };
+
+  const handleSelectPeer = (symbol: string) => {
+    setActiveStockSymbol(symbol);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col font-sans selection:bg-sky-500 selection:text-slate-900">
+      {/* 1. Global Live Indices Ribbon */}
+      <MarketTicker
+        indices={indices}
+        onSelectIndex={() => {}}
+      />
+
+      {/* 2. Main Terminal Header & Tabs */}
+      <Header
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        activeStock={activeStock}
+        onOpenSearch={() => setIsSearchOpen(true)}
+      />
+
+      {/* 3. Terminal Body: Watchlist Sidebar + Main Workspace */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Watchlist Sidebar */}
+        <aside
+          className={`bg-[#0D111A] border-r border-[#1E293B] flex flex-col transition-all duration-300 ${
+            isWatchlistCollapsed ? 'w-12' : 'w-72 sm:w-80'
+          } shrink-0 hidden md:flex`}
+        >
+          {/* Watchlist Header & Collapse Toggle */}
+          <div className="p-3 border-b border-[#1E293B] flex items-center justify-between">
+            {!isWatchlistCollapsed && (
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-slate-200 text-xs tracking-wider uppercase">
+                  NSE Market Watch
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#1A2234] text-slate-400 font-mono">
+                  {filteredWatchlist.length}
+                </span>
+              </div>
+            )}
+
+            <button
+              onClick={() => setIsWatchlistCollapsed(prev => !prev)}
+              className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-[#1E293B] transition ml-auto"
+              title={isWatchlistCollapsed ? 'Expand Watchlist' : 'Collapse Watchlist'}
+            >
+              {isWatchlistCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {!isWatchlistCollapsed && (
+            <>
+              {/* Filter Pills */}
+              <div className="p-2 bg-[#0B0E14] border-b border-[#1E293B] flex items-center gap-1 overflow-x-auto text-[11px]">
+                {(['ALL', 'NIFTY50', 'FNO', 'GAINERS', 'LOSERS'] as const).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => setWatchlistFilter(f)}
+                    className={`px-2 py-0.5 rounded font-semibold transition whitespace-nowrap ${
+                      watchlistFilter === f
+                        ? 'bg-sky-500 text-slate-950 shadow-xs'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+
+              {/* Watchlist Items */}
+              <div className="overflow-y-auto divide-y divide-[#1E293B]/40 flex-1">
+                {filteredWatchlist.map(stock => {
+                  const isSelected = stock.symbol === activeStockSymbol;
+                  const isUp = stock.change >= 0;
+
+                  return (
+                    <div
+                      key={stock.symbol}
+                      onClick={() => handleSelectStock(stock)}
+                      className={`p-2.5 px-3 cursor-pointer flex items-center justify-between transition ${
+                        isSelected
+                          ? 'bg-[#1A2234] border-l-4 border-sky-400'
+                          : 'hover:bg-[#121824]'
+                      } ${stock.tickDirection === 'up' ? 'flash-up' : stock.tickDirection === 'down' ? 'flash-down' : ''}`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`font-bold text-xs ${isSelected ? 'text-sky-300' : 'text-slate-200'}`}>
+                            {stock.symbol}
+                          </span>
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            {stock.exchange}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate max-w-[130px]">
+                          {stock.name}
+                        </div>
+                      </div>
+
+                      <div className="text-right font-mono">
+                        <div className="font-bold text-xs text-slate-100">
+                          ₹{stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </div>
+                        <div className={`text-[11px] font-semibold flex items-center justify-end ${isUp ? 'text-emerald-400' : 'text-red-400'}`}>
+                          {isUp ? '+' : ''}{stock.changePercent.toFixed(2)}%
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </aside>
+
+        {/* Center Workspace (Tabs Content) */}
+        <main className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 max-w-[1800px] w-full">
+          {/* TAB 1: Trading Chart View */}
+          {activeTab === 'chart' && (
+            <div className="space-y-4">
+              <TradingChart stock={activeStock} />
+              <RatiosCard stock={activeStock} />
+              <PeerComparison
+                sector={activeStock.sector}
+                activeSymbol={activeStock.symbol}
+                onSelectPeer={handleSelectPeer}
+              />
+            </div>
+          )}
+
+          {/* TAB 2: Fundamental & Screener.in View */}
+          {activeTab === 'fundamentals' && (
+            <div className="space-y-4">
+              <RatiosCard stock={activeStock} />
+              <FinancialsView symbol={activeStock.symbol} />
+              <ShareholdingChart symbol={activeStock.symbol} />
+              <PeerComparison
+                sector={activeStock.sector}
+                activeSymbol={activeStock.symbol}
+                onSelectPeer={handleSelectPeer}
+              />
+              <DealsAndFilings symbol={activeStock.symbol} />
+            </div>
+          )}
+
+          {/* TAB 3: F&O Derivatives Chain View */}
+          {activeTab === 'options' && (
+            <div className="space-y-4">
+              <OptionChainView symbol={activeStock.symbol} spotPrice={activeStock.ltp} />
+              <DealsAndFilings symbol={activeStock.symbol} />
+            </div>
+          )}
+
+          {/* TAB 4: Valuation & Quantitative Screener */}
+          {activeTab === 'screener' && (
+            <div className="space-y-4">
+              <StockScreener
+                stocks={stocks}
+                onSelectStock={stock => {
+                  handleSelectStock(stock);
+                  setActiveTab('chart');
+                }}
+              />
+            </div>
+          )}
+
+          {/* TAB 5: Portfolio Manager & Indian Tax Estimator */}
+          {activeTab === 'portfolio' && (
+            <div className="space-y-4">
+              <PortfolioManager
+                holdings={holdings}
+                onUpdateHoldings={setHoldings}
+                stockQuotes={quotesMap}
+                availableStocks={stocks}
+                onSelectStock={stock => {
+                  handleSelectStock(stock);
+                  setActiveTab('chart');
+                }}
+              />
+            </div>
+          )}
+
+          {/* TAB 6: AI Market Intelligence & Report Card */}
+          {activeTab === 'ai' && (
+            <div className="space-y-4">
+              <HealthReportCard stock={activeStock} />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <PatternScanner
+                  stocks={stocks}
+                  onSelectStock={stock => {
+                    handleSelectStock(stock);
+                    setActiveTab('chart');
+                  }}
+                />
+                <AiAssistant activeStock={activeStock} />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: Heatmap & Macro News */}
+          {activeTab === 'market' && (
+            <div className="space-y-4">
+              <GlobalMarkets />
+              <SectorHeatmap
+                stocks={stocks}
+                onSelectStock={stock => {
+                  handleSelectStock(stock);
+                  setActiveTab('chart');
+                }}
+              />
+              <NewsAndEvents />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Footer & SEBI Educational Disclaimer */}
+      <footer className="bg-[#0B0E14] border-t border-[#1E293B] px-4 py-3 text-center text-xs text-slate-500 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Data Feed: Simulated Real-Time NSE / BSE Order Book Tick Engine</span>
+        </div>
+        <div className="text-[11px] text-slate-400 font-sans">
+          ⚠️ <strong>Disclaimer</strong>: Bharat Quant Terminal is for informational & research purposes only. Not SEBI-registered investment advice.
+        </div>
+        <div className="font-mono text-slate-500 text-[11px]">
+          v2.5.0 • IST: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+        </div>
+      </footer>
+
+      {/* Global Stock Search Modal */}
+      <StockSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        stocks={stocks}
+        onSelectStock={handleSelectStock}
+      />
+    </div>
+  );
+};
+
+export default App;
