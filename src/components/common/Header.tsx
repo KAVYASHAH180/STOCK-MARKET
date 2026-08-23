@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StockQuote } from '../../types/stock';
 import { MarketStatusInfo } from '../../services/marketEngine';
 import { 
@@ -14,7 +14,7 @@ import {
   TrendingUp, 
   TrendingDown,
   Clock,
-  Radio,
+  RefreshCw,
   Play,
   Pause
 } from 'lucide-react';
@@ -29,6 +29,8 @@ interface HeaderProps {
   marketStatus: MarketStatusInfo;
   isSimulating: boolean;
   onToggleSimulation: (enabled: boolean) => void;
+  onSyncRealPrices?: () => Promise<void>;
+  isSyncing?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
   marketStatus,
   isSimulating,
   onToggleSimulation,
+  onSyncRealPrices,
+  isSyncing = false,
 }) => {
   const isUp = activeStock.change >= 0;
 
@@ -87,15 +91,28 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'bg-amber-950/80 border-amber-500/50 text-amber-300'
                 : 'bg-[#121824] border-[#1E293B] text-slate-400 hover:text-slate-200'
             }`}
-            title="Toggle live price tick simulator for testing during market holidays"
+            title="Toggle simulated live price updates for chart testing"
           >
             {isSimulating ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3 text-slate-400" />}
-            <span>{isSimulating ? 'Simulation Active (Weekend Mode)' : 'Simulation: Paused'}</span>
+            <span>{isSimulating ? 'Simulation: Active' : 'Simulation: Paused'}</span>
           </button>
         </div>
 
         {/* Active Stock Overview & Search trigger */}
         <div className="flex items-center gap-3">
+          {/* Sync Real Live Quotes Button */}
+          {onSyncRealPrices && (
+            <button
+              onClick={onSyncRealPrices}
+              disabled={isSyncing}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#161F30] hover:bg-[#1E293B] border border-[#2B384E] text-slate-300 hover:text-white rounded-lg text-xs font-semibold transition"
+              title="Fetch latest official market prices from public financial feed"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync Real Prices'}</span>
+            </button>
+          )}
+
           <button
             onClick={onOpenSearch}
             className="flex items-center gap-2 bg-[#161F30] hover:bg-[#1E293B] border border-[#2B384E] text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs transition duration-150 shadow-inner group"
@@ -128,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Weekend Info Banner if Simulation is running on a weekend */}
       {!marketStatus.isOpen && isSimulating && (
         <div className="bg-amber-950/50 border-t border-b border-amber-800/40 px-4 py-1 text-[11px] text-amber-300 flex items-center justify-between font-sans">
-          <span>⚠️ <strong>Weekend Sandbox Active</strong>: Indian markets are currently closed. Live price fluctuations are being simulated for chart & indicator testing.</span>
+          <span>⚠️ <strong>Weekend Sandbox Active</strong>: Indian markets are currently closed. Live price fluctuations are simulated for testing.</span>
           <button
             onClick={() => onToggleSimulation(false)}
             className="underline hover:text-white font-semibold ml-2"

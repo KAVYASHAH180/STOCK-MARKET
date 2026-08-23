@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { StockQuote, MarketIndex } from './types/stock';
 import { PortfolioHolding } from './types/portfolio';
 import { marketEngine, getIndianMarketStatus, MarketStatusInfo } from './services/marketEngine';
+import { LivePriceService } from './services/livePriceService';
 import { StorageService } from './services/storageService';
 import { Header, ActiveTab } from './components/common/Header';
 import { MarketTicker } from './components/common/MarketTicker';
@@ -42,6 +43,7 @@ export const App: React.FC = () => {
   const [watchlistFilter, setWatchlistFilter] = useState<'ALL' | 'NIFTY50' | 'FNO' | 'GAINERS' | 'LOSERS'>('ALL');
   const [marketStatus, setMarketStatus] = useState<MarketStatusInfo>(getIndianMarketStatus());
   const [isSimulating, setIsSimulating] = useState<boolean>(marketEngine.isSimulationActive());
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   // Portfolio state
   const [holdings, setHoldings] = useState<PortfolioHolding[]>(StorageService.getHoldings());
@@ -111,6 +113,27 @@ export const App: React.FC = () => {
     setActiveStockSymbol(symbol);
   };
 
+  const handleSyncRealPrices = async () => {
+    setIsSyncing(true);
+    try {
+      // Sync active stock
+      const realQuote = await LivePriceService.fetchRealQuote(activeStockSymbol);
+      if (realQuote) {
+        setStocks(prev => prev.map(s => s.symbol === activeStockSymbol ? { ...s, ...realQuote } : s));
+      }
+
+      // Sync top benchmark indices
+      const niftyQuote = await LivePriceService.fetchRealQuote('NIFTY 50');
+      if (niftyQuote) {
+        setIndices(prev => prev.map(idx => idx.symbol === 'NIFTY 50' ? { ...idx, ltp: realQuote?.ltp || idx.ltp } : idx));
+      }
+    } catch (e) {
+      console.warn('Real price sync notice:', e);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col font-sans selection:bg-sky-500 selection:text-slate-900">
       {/* 1. Global Live Indices Ribbon */}
@@ -130,6 +153,8 @@ export const App: React.FC = () => {
         marketStatus={marketStatus}
         isSimulating={isSimulating}
         onToggleSimulation={enabled => marketEngine.setSimulationMode(enabled)}
+        onSyncRealPrices={handleSyncRealPrices}
+        isSyncing={isSyncing}
       />
 
       {/* 3. Terminal Body: Watchlist Sidebar + Main Workspace */}
