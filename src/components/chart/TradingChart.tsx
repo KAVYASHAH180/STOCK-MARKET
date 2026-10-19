@@ -12,10 +12,11 @@ import {
 } from 'lightweight-charts';
 import { StockQuote, Timeframe, OHLCV } from '../../types/stock';
 import { marketEngine } from '../../services/marketEngine';
+import { LivePriceService } from '../../services/livePriceService';
 import { TechnicalEngine } from '../../services/technicalEngine';
 import { TimeframeSelector } from './TimeframeSelector';
 import { IndicatorControls, ActiveIndicators } from './IndicatorControls';
-import { TrendingUp, TrendingDown, Maximize2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Maximize2, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface TradingChartProps {
   stock: StockQuote;
@@ -47,6 +48,8 @@ export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
   const [chartType, setChartType] = useState<'candle' | 'line' | 'area'>('candle');
   const [ohlcvData, setOhlcvData] = useState<OHLCV[]>([]);
   const [hoveredCandle, setHoveredCandle] = useState<OHLCV | null>(null);
+  const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const [indicators, setIndicators] = useState<ActiveIndicators>({
     sma20: true,
@@ -64,11 +67,24 @@ export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
     setIndicators(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Generate initial OHLCV dataset
-  const loadData = useCallback(() => {
-    const rawData = marketEngine.generateHistoricalOHLCV(stock.symbol, timeframe, 180);
-    setOhlcvData(rawData);
-    setHoveredCandle(rawData[rawData.length - 1]);
+  // Fetch real authentic OHLCV dataset from serverless proxy
+  const loadData = useCallback(async () => {
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const realCandles = await LivePriceService.fetchHistory(stock.symbol, timeframe);
+      if (realCandles && realCandles.length > 0) {
+        setOhlcvData(realCandles);
+        setHoveredCandle(realCandles[realCandles.length - 1]);
+      } else {
+        setHistoryError(`No official market candles found for ${stock.symbol} (${timeframe})`);
+      }
+    } catch (err: any) {
+      console.warn(`[TradingChart] Failed to load real candles for ${stock.symbol}:`, err);
+      setHistoryError(err.message || 'Market data provider error');
+    } finally {
+      setIsLoadingHistory(false);
+    }
   }, [stock.symbol, timeframe]);
 
   useEffect(() => {
@@ -391,6 +407,9 @@ export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
           <div className="flex items-center gap-2">
             <span className="font-bold text-sky-400">{stock.symbol}</span>
             <span className="text-slate-500 font-mono">[{timeframe}]</span>
+            <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/50 text-emerald-300 font-mono">
+              NSE Real Feed
+            </span>
           </div>
 
           {latestCandle && (
@@ -413,7 +432,31 @@ export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
       </div>
 
       {/* Main Chart Canvas Container */}
-      <div className="relative w-full bg-[#0E131F]">
+      <div className="relative w-full bg-[#0E131F] min-h-[480px]">
+        {isLoadingHistory && (
+          <div className="absolute inset-0 z-20 bg-[#0E131F]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-slate-300">
+            <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+            <span className="text-xs font-medium font-mono tracking-wider">
+              Loading authentic {stock.symbol} candlestick data...
+            </span>
+          </div>
+        )}
+
+        {historyError && !isLoadingHistory && (
+          <div className="absolute inset-0 z-20 bg-[#0E131F]/90 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <AlertCircle className="w-10 h-10 text-amber-400" />
+            <div className="text-sm font-bold text-slate-100">Historical Data Unavailable</div>
+            <p className="text-xs text-slate-400 max-w-md">{historyError}</p>
+            <button
+              onClick={loadData}
+              className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry Loading
+            </button>
+          </div>
+        )}
+
         <div ref={chartContainerRef} className="w-full" />
       </div>
 

@@ -22,12 +22,10 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
         <span className={`inline-block w-2 h-2 rounded-full ${
           marketStatus.isOpen
             ? 'bg-emerald-500 animate-pulse'
-            : isSimulating
-            ? 'bg-amber-400 animate-pulse'
-            : 'bg-red-500'
+            : 'bg-slate-500'
         }`}></span>
-        <span className={marketStatus.isOpen ? 'text-[#38BDF8]' : isSimulating ? 'text-amber-400' : 'text-slate-400'}>
-          {marketStatus.isOpen ? 'NSE & BSE LIVE' : isSimulating ? 'SIMULATED FEED' : 'NSE / BSE CLOSED'}
+        <span className={marketStatus.isOpen ? 'text-[#38BDF8]' : 'text-slate-400'}>
+          {marketStatus.isOpen ? 'NSE & BSE LIVE' : 'NSE & BSE CLOSED (LAST CLOSE)'}
         </span>
       </div>
 

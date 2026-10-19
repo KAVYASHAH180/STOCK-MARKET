@@ -1,9 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { StockQuote, MarketIndex } from './types/stock';
 import { PortfolioHolding } from './types/portfolio';
 import { marketEngine, getIndianMarketStatus, MarketStatusInfo } from './services/marketEngine';
-import { LivePriceService } from './services/livePriceService';
 import { StorageService } from './services/storageService';
+import { AuthProvider } from './context/AuthContext';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { IntroAnimation } from './components/intro/IntroAnimation';
+import { VoiceTerminalAssistant } from './components/voice/VoiceTerminalAssistant';
 import { Header, ActiveTab } from './components/common/Header';
 import { MarketTicker } from './components/common/MarketTicker';
 import { StockSearchModal } from './components/common/StockSearchModal';
@@ -23,22 +30,17 @@ import { SectorHeatmap } from './components/market/SectorHeatmap';
 import { GlobalMarkets } from './components/market/GlobalMarkets';
 import { NewsAndEvents } from './components/market/NewsAndEvents';
 import { 
-  TrendingUp, 
-  TrendingDown, 
-  Search, 
-  ShieldAlert, 
-  Sparkles, 
-  SlidersHorizontal,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
 
-export const App: React.FC = () => {
+export const TerminalDashboard: React.FC = () => {
   const [stocks, setStocks] = useState<StockQuote[]>(marketEngine.getStocks());
   const [indices, setIndices] = useState<MarketIndex[]>(marketEngine.getIndices());
   const [activeStockSymbol, setActiveStockSymbol] = useState<string>('RELIANCE');
   const [activeTab, setActiveTab] = useState<ActiveTab>('chart');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [isVoiceOpen, setIsVoiceOpen] = useState<boolean>(false);
   const [isWatchlistCollapsed, setIsWatchlistCollapsed] = useState<boolean>(false);
   const [watchlistFilter, setWatchlistFilter] = useState<'ALL' | 'NIFTY50' | 'FNO' | 'GAINERS' | 'LOSERS'>('ALL');
   const [marketStatus, setMarketStatus] = useState<MarketStatusInfo>(getIndianMarketStatus());
@@ -75,12 +77,16 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Keyboard shortcut Ctrl+K for search
+  // Keyboard shortcut Ctrl+K for search, Ctrl+M for voice command
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(prev => !prev);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setIsVoiceOpen(prev => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -107,26 +113,21 @@ export const App: React.FC = () => {
 
   const handleSelectStock = (stock: StockQuote) => {
     setActiveStockSymbol(stock.symbol);
+    marketEngine.setActiveStock(stock.symbol);
   };
 
   const handleSelectPeer = (symbol: string) => {
     setActiveStockSymbol(symbol);
+    marketEngine.setActiveStock(symbol);
   };
 
   const handleSyncRealPrices = async () => {
     setIsSyncing(true);
     try {
-      // Sync active stock
-      const realQuote = await LivePriceService.fetchRealQuote(activeStockSymbol);
-      if (realQuote) {
-        setStocks(prev => prev.map(s => s.symbol === activeStockSymbol ? { ...s, ...realQuote } : s));
-      }
-
-      // Sync top benchmark indices
-      const niftyQuote = await LivePriceService.fetchRealQuote('NIFTY 50');
-      if (niftyQuote) {
-        setIndices(prev => prev.map(idx => idx.symbol === 'NIFTY 50' ? { ...idx, ltp: realQuote?.ltp || idx.ltp } : idx));
-      }
+      await marketEngine.syncStockQuote(activeStockSymbol);
+      await marketEngine.syncIndices();
+      const topSymbols = filteredWatchlist.slice(0, 10).map(s => s.symbol);
+      await marketEngine.syncWatchlistBatch(topSymbols);
     } catch (e) {
       console.warn('Real price sync notice:', e);
     } finally {
@@ -155,6 +156,7 @@ export const App: React.FC = () => {
         onToggleSimulation={enabled => marketEngine.setSimulationMode(enabled)}
         onSyncRealPrices={handleSyncRealPrices}
         isSyncing={isSyncing}
+        onOpenVoice={() => setIsVoiceOpen(true)}
       />
 
       {/* 3. Terminal Body: Watchlist Sidebar + Main Workspace */}
@@ -356,8 +358,8 @@ export const App: React.FC = () => {
       {/* Footer & SEBI Educational Disclaimer */}
       <footer className="bg-[#0B0E14] border-t border-[#1E293B] px-4 py-3 text-center text-xs text-slate-500 flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>Data Feed: Simulated Real-Time NSE / BSE Order Book Tick Engine</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Data Feed: Real Market Data Feed (NSE & BSE Official ~15m Delayed & Last Close)</span>
         </div>
         <div className="text-[11px] text-slate-400 font-sans">
           ⚠️ <strong>Disclaimer</strong>: Bharat Quant Terminal is for informational & research purposes only. Not SEBI-registered investment advice.
@@ -374,7 +376,48 @@ export const App: React.FC = () => {
         stocks={stocks}
         onSelectStock={handleSelectStock}
       />
+
+      {/* Voice Command Assistant Modal */}
+      <VoiceTerminalAssistant
+        isOpen={isVoiceOpen}
+        onClose={() => setIsVoiceOpen(false)}
+        availableStocks={stocks}
+        activeStock={activeStock}
+        onSelectStock={handleSelectStock}
+        onSwitchTab={setActiveTab}
+        onFilterWatchlist={setWatchlistFilter}
+        onOpenSearchWithQuery={(q) => {
+          setIsSearchOpen(true);
+        }}
+      />
     </div>
+  );
+};
+
+export const App: React.FC = () => {
+  const [showIntro, setShowIntro] = useState(() => {
+    return !sessionStorage.getItem('bharat_quant_intro_seen');
+  });
+
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoute>
+                <TerminalDashboard />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 };
 

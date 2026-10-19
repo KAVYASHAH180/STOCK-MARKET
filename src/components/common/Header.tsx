@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StockQuote } from '../../types/stock';
 import { MarketStatusInfo } from '../../services/marketEngine';
+import { useAuth } from '../../context/AuthContext';
 import { 
   LineChart, 
   BookOpen, 
@@ -12,11 +13,12 @@ import {
   Search, 
   Flame, 
   TrendingUp, 
-  TrendingDown,
-  Clock,
+  TrendingDown, 
   RefreshCw,
-  Play,
-  Pause
+  LogOut,
+  ChevronDown,
+  ShieldCheck,
+  Mic
 } from 'lucide-react';
 
 export type ActiveTab = 'chart' | 'fundamentals' | 'options' | 'screener' | 'portfolio' | 'ai' | 'market';
@@ -31,6 +33,7 @@ interface HeaderProps {
   onToggleSimulation: (enabled: boolean) => void;
   onSyncRealPrices?: () => Promise<void>;
   isSyncing?: boolean;
+  onOpenVoice?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,11 +42,14 @@ export const Header: React.FC<HeaderProps> = ({
   activeStock,
   onOpenSearch,
   marketStatus,
-  isSimulating,
-  onToggleSimulation,
+  isSimulating: _isSimulating,
+  onToggleSimulation: _onToggleSimulation,
   onSyncRealPrices,
   isSyncing = false,
+  onOpenVoice,
 }) => {
+  const { user, signOut } = useAuth();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const isUp = activeStock.change >= 0;
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
@@ -83,19 +89,14 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="text-slate-400 font-sans hidden sm:inline">• {marketStatus.nextOpenText}</span>
           </div>
 
-          {/* Weekend / Testing Simulation Switch */}
-          <button
-            onClick={() => onToggleSimulation(!isSimulating)}
-            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition ${
-              isSimulating
-                ? 'bg-amber-950/80 border-amber-500/50 text-amber-300'
-                : 'bg-[#121824] border-[#1E293B] text-slate-400 hover:text-slate-200'
-            }`}
-            title="Toggle simulated live price updates for chart testing"
-          >
-            {isSimulating ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3 text-slate-400" />}
-            <span>{isSimulating ? 'Simulation: Active' : 'Simulation: Paused'}</span>
-          </button>
+          {/* Real Data Feed & Status Badge */}
+          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#121824] border border-[#1E293B] text-slate-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Feed: {marketStatus.dataFeed || 'NSE/BSE (Delayed ~15m)'}</span>
+            {marketStatus.lastUpdated && (
+              <span className="text-slate-500">• {marketStatus.lastUpdated}</span>
+            )}
+          </div>
         </div>
 
         {/* Active Stock Overview & Search trigger */}
@@ -110,6 +111,21 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isSyncing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync Real Prices'}</span>
+            </button>
+          )}
+
+          {/* Voice Command Assistant Button */}
+          {onOpenVoice && (
+            <button
+              onClick={onOpenVoice}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#161F30] hover:bg-[#1E293B] border border-[#2B384E] text-slate-300 hover:text-white rounded-lg text-xs font-semibold transition group cursor-pointer"
+              title="Voice Command Assistant (Ctrl+M)"
+            >
+              <Mic className="w-3.5 h-3.5 text-sky-400 group-hover:scale-110 transition" />
+              <span className="hidden md:inline">Voice</span>
+              <kbd className="hidden lg:inline bg-[#0B0E14] text-[9px] text-slate-400 px-1 py-0.2 rounded border border-slate-700 font-mono">
+                Ctrl+M
+              </kbd>
             </button>
           )}
 
@@ -139,21 +155,60 @@ export const Header: React.FC<HeaderProps> = ({
               {isUp ? '+' : ''}{activeStock.change.toFixed(2)} ({isUp ? '+' : ''}{activeStock.changePercent.toFixed(2)}%)
             </span>
           </div>
+
+          {/* User Profile & Session Chip */}
+          {user && (
+            <div className="relative">
+              <button
+                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                className="flex items-center gap-2 px-2.5 py-1.5 bg-[#121824] hover:bg-[#1A2234] border border-[#1E293B] rounded-lg text-xs transition cursor-pointer"
+                title="Account Session Menu"
+              >
+                <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-[10px] font-bold text-white uppercase shadow-xs">
+                  {user.fullName ? user.fullName[0] : user.email[0].toUpperCase()}
+                </div>
+                <div className="hidden xl:flex flex-col text-left">
+                  <span className="font-medium text-slate-200 text-xs truncate max-w-[90px]">
+                    {user.fullName || user.email.split('@')[0]}
+                  </span>
+                  <span className="text-[10px] text-emerald-400 font-mono -mt-0.5">Online</span>
+                </div>
+                <ChevronDown className="w-3 h-3 text-slate-400" />
+              </button>
+
+              {isProfileOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-[#121824] border border-[#1E293B] rounded-xl shadow-2xl p-3 z-50 animate-in fade-in duration-150">
+                  <div className="pb-2.5 border-b border-[#1E293B]">
+                    <div className="font-semibold text-xs text-white truncate">
+                      {user.fullName || 'Quant Trader'}
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                      {user.email}
+                    </div>
+                    <div className="mt-2 flex items-center gap-1.5 text-[10px] text-emerald-400 font-mono bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
+                      <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                      <span>Verified Session • Supabase Auth</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      onClick={async () => {
+                        setIsProfileOpen(false);
+                        await signOut();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-red-400 hover:text-red-300 hover:bg-red-950/40 rounded-lg transition font-medium cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out of Terminal</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Weekend Info Banner if Simulation is running on a weekend */}
-      {!marketStatus.isOpen && isSimulating && (
-        <div className="bg-amber-950/50 border-t border-b border-amber-800/40 px-4 py-1 text-[11px] text-amber-300 flex items-center justify-between font-sans">
-          <span>⚠️ <strong>Weekend Sandbox Active</strong>: Indian markets are currently closed. Live price fluctuations are simulated for testing.</span>
-          <button
-            onClick={() => onToggleSimulation(false)}
-            className="underline hover:text-white font-semibold ml-2"
-          >
-            Freeze at Official Closing Prices
-          </button>
-        </div>
-      )}
 
       {/* Lower Navigation Tabs Bar */}
       <div className="px-4 flex items-center gap-1 overflow-x-auto bg-[#0B0E14] border-t border-[#1E293B]/60 text-xs">

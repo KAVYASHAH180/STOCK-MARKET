@@ -1,75 +1,161 @@
-import { StockQuote, MarketIndex } from '../types/stock';
+import { StockQuote, MarketIndex, OHLCV, Timeframe } from '../types/stock';
+
+export interface MarketDataFeedStatus {
+  isLive: boolean;
+  isDelayed: boolean;
+  provider: string;
+  lastUpdated: string | null;
+  error: string | null;
+}
 
 /**
- * Service to fetch real-world market prices from public financial API endpoints (Yahoo Finance proxy).
+ * Service to fetch real-world market prices and historical candles from our server-side API proxy.
+ * Avoids direct client calls, preventing CORS and client-side rate limits.
  */
 export class LivePriceService {
+  private static feedStatus: MarketDataFeedStatus = {
+    isLive: false,
+    isDelayed: true,
+    provider: 'NSE/BSE (Delayed ~15m)',
+    lastUpdated: null,
+    error: null,
+  };
+
+  public static getFeedStatus(): MarketDataFeedStatus {
+    return { ...this.feedStatus };
+  }
+
   /**
-   * Fetches real-world price snapshot for an NSE/BSE symbol.
-   * e.g. 'RELIANCE' -> 'RELIANCE.NS', 'TCS' -> 'TCS.NS', 'NIFTY 50' -> '^NSEI', 'SENSEX' -> '^BSESN'
+   * Fetches real-world price snapshot for a single symbol from /api/market-data?symbol=...
    */
   public static async fetchRealQuote(symbol: string): Promise<Partial<StockQuote> | null> {
     try {
-      const yahooSymbol = this.getYahooSymbol(symbol);
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d`;
+      const res = await fetch(`/api/market-data?symbol=${encodeURIComponent(symbol)}`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        this.feedStatus.error = errJson.error || `Server error (${res.status})`;
+        return null;
+      }
 
-      const response = await fetch(url, {
-        headers: {
-          'Accept': 'application/json',
-        }
-      });
+      const json = await res.json();
+      if (!json.success || !json.data) {
+        this.feedStatus.error = 'Invalid response format from market data feed';
+        return null;
+      }
 
-      if (!response.ok) return null;
-
-      const data = await response.json();
-      const result = data?.chart?.result?.[0];
-      if (!result) return null;
-
-      const meta = result.meta;
-      const ltp = parseFloat(meta.regularMarketPrice?.toFixed(2) || '0');
-      const prevClose = parseFloat(meta.chartPreviousClose?.toFixed(2) || meta.previousClose?.toFixed(2) || ltp.toString());
-      const change = parseFloat((ltp - prevClose).toFixed(2));
-      const changePercent = parseFloat(((change / prevClose) * 100).toFixed(2));
-      const high = parseFloat(meta.regularMarketDayHigh?.toFixed(2) || ltp.toString());
-      const low = parseFloat(meta.regularMarketDayLow?.toFixed(2) || ltp.toString());
-      const high52 = parseFloat(meta.fiftyTwoWeekHigh?.toFixed(2) || (ltp * 1.15).toFixed(2));
-      const low52 = parseFloat(meta.fiftyTwoWeekLow?.toFixed(2) || (ltp * 0.75).toFixed(2));
-      const volume = meta.regularMarketVolume || 100000;
+      const quote = json.data;
+      this.feedStatus.lastUpdated = quote.lastUpdated || new Date().toLocaleTimeString('en-IN', { hour12: false });
+      this.feedStatus.error = null;
+      this.feedStatus.isLive = true;
 
       return {
-        ltp,
-        prevClose,
-        change,
-        changePercent,
-        high,
-        low,
-        high52,
-        low52,
-        volume,
-        lastUpdated: new Date().toLocaleTimeString('en-IN', { hour12: false })
+        ltp: quote.ltp,
+        prevClose: quote.prevClose,
+        change: quote.change,
+        changePercent: quote.changePercent,
+        high: quote.high,
+        low: quote.low,
+        open: quote.open,
+        volume: quote.volume,
+        high52: quote.high52,
+        low52: quote.low52,
+        lastUpdated: quote.lastUpdated,
+        tickDirection: quote.tickDirection,
       };
-    } catch (e) {
-      // Graceful fallback if CORS or network blocks direct client call
+    } catch (err: any) {
+      console.warn(`[LivePriceService] Failed to fetch quote for ${symbol}:`, err);
+      this.feedStatus.error = err.message || 'Network error reaching market data feed';
       return null;
     }
   }
 
-  public static getYahooSymbol(symbol: string): string {
-    const map: Record<string, string> = {
-      'NIFTY 50': '^NSEI',
-      'SENSEX': '^BSESN',
-      'BANK NIFTY': '^NSEBANK',
-      'NIFTY IT': '^CNXIT',
-      'NIFTY MIDCAP 100': 'NIFTY_MIDCAP_100.NS',
-      'INDIA VIX': '^INDIAVIX',
-      'GIFT NIFTY': '^NSEI',
-      'M&M': 'M&M.NS',
-      'BAJAJ-AUTO': 'BAJAJ-AUTO.NS',
-      'L&T': 'LT.NS',
-      'TATAMOTORS': 'TATAMOTORS.NS',
-    };
+  /**
+   * Fetches real-world price snapshots for multiple symbols in batch.
+   */
+  public static async fetchBatchQuotes(symbols: string[]): Promise<Record<string, Partial<StockQuote>>> {
+    if (symbols.length === 0) return {};
+    try {
+      const res = await fetch(`/api/market-data?symbols=${encodeURIComponent(symbols.join(','))}`);
+      if (!res.ok) {
+        return {};
+      }
 
-    if (map[symbol]) return map[symbol];
-    return `${symbol}.NS`;
+      const json = await res.json();
+      if (!json.success || !json.data) {
+        return {};
+      }
+
+      const out: Record<string, Partial<StockQuote>> = {};
+      for (const [sym, q] of Object.entries<any>(json.data)) {
+        out[sym] = {
+          ltp: q.ltp,
+          prevClose: q.prevClose,
+          change: q.change,
+          changePercent: q.changePercent,
+          high: q.high,
+          low: q.low,
+          open: q.open,
+          volume: q.volume,
+          high52: q.high52,
+          low52: q.low52,
+          lastUpdated: q.lastUpdated,
+          tickDirection: q.tickDirection,
+        };
+      }
+
+      this.feedStatus.lastUpdated = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      this.feedStatus.error = null;
+      this.feedStatus.isLive = true;
+
+      return out;
+    } catch (err) {
+      console.warn('[LivePriceService] Batch fetch failed:', err);
+      return {};
+    }
+  }
+
+  /**
+   * Fetches real-world benchmark market indices.
+   */
+  public static async fetchIndices(): Promise<MarketIndex[] | null> {
+    try {
+      const res = await fetch('/api/market-data?type=indices');
+      if (!res.ok) {
+        return null;
+      }
+
+      const json = await res.json();
+      if (!json.success || !Array.isArray(json.data)) {
+        return null;
+      }
+
+      return json.data;
+    } catch (err) {
+      console.warn('[LivePriceService] Indices fetch failed:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Fetches authentic historical OHLCV candles for TradingView chart.
+   */
+  public static async fetchHistory(symbol: string, timeframe: Timeframe = '1D'): Promise<OHLCV[]> {
+    try {
+      const res = await fetch(`/api/history?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Failed to load chart history (${res.status})`);
+      }
+
+      const json = await res.json();
+      if (!json.success || !Array.isArray(json.data)) {
+        throw new Error('Invalid candlestick history data format');
+      }
+
+      return json.data;
+    } catch (err: any) {
+      console.error(`[LivePriceService] Failed to load history for ${symbol}:`, err);
+      throw err;
+    }
   }
 }
