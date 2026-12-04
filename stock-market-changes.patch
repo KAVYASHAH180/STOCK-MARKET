@@ -1,0 +1,1717 @@
+From d7d4e7a06c7aafd82b768198c754ad17b8693610 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Fri, 4 Dec 2026 08:44:20 +0000
+Subject: [PATCH 1/4] perf: code-split tabs, auth pages, voice assistant and
+ intro with React.lazy (main chunk 1265kB -> 510kB)
+
+---
+ src/App.tsx | 62 ++++++++++++++++++++++++++++++++---------------------
+ 1 file changed, 38 insertions(+), 24 deletions(-)
+
+diff --git a/src/App.tsx b/src/App.tsx
+index 7dff0cf..c7eca83 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,4 +1,4 @@
+-import React, { useState, useEffect, useMemo } from 'react';
++import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+ import { BrowserRouter, Routes, Route } from 'react-router-dom';
+ import { StockQuote, MarketIndex } from './types/stock';
+ import { PortfolioHolding } from './types/portfolio';
+@@ -6,34 +6,40 @@ import { marketEngine, getIndianMarketStatus, MarketStatusInfo } from './service
+ import { StorageService } from './services/storageService';
+ import { AuthProvider } from './context/AuthContext';
+ import { ProtectedRoute } from './components/auth/ProtectedRoute';
+-import { LoginPage } from './pages/LoginPage';
+-import { SignupPage } from './pages/SignupPage';
+-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+-import { IntroAnimation } from './components/intro/IntroAnimation';
+-import { VoiceTerminalAssistant } from './components/voice/VoiceTerminalAssistant';
+ import { Header, ActiveTab } from './components/common/Header';
+ import { MarketTicker } from './components/common/MarketTicker';
+ import { StockSearchModal } from './components/common/StockSearchModal';
+-import { TradingChart } from './components/chart/TradingChart';
+-import { RatiosCard } from './components/fundamentals/RatiosCard';
+-import { FinancialsView } from './components/fundamentals/FinancialsView';
+-import { PeerComparison } from './components/fundamentals/PeerComparison';
+-import { ShareholdingChart } from './components/fundamentals/ShareholdingChart';
+-import { DealsAndFilings } from './components/fundamentals/DealsAndFilings';
+-import { OptionChainView } from './components/options/OptionChainView';
+-import { StockScreener } from './components/screener/StockScreener';
+-import { PortfolioManager } from './components/portfolio/PortfolioManager';
+-import { HealthReportCard } from './components/ai/HealthReportCard';
+-import { PatternScanner } from './components/ai/PatternScanner';
+-import { AiAssistant } from './components/ai/AiAssistant';
+-import { SectorHeatmap } from './components/market/SectorHeatmap';
+-import { GlobalMarkets } from './components/market/GlobalMarkets';
+-import { NewsAndEvents } from './components/market/NewsAndEvents';
+ import { 
+   ChevronLeft,
+   ChevronRight
+ } from 'lucide-react';
+ 
++// Code-split: heavy tabs, auth pages, and the intro load on demand.
++const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
++const SignupPage = lazy(() => import('./pages/SignupPage').then(m => ({ default: m.SignupPage })));
++const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
++const IntroAnimation = lazy(() => import('./components/intro/IntroAnimation').then(m => ({ default: m.IntroAnimation })));
++const VoiceTerminalAssistant = lazy(() => import('./components/voice/VoiceTerminalAssistant').then(m => ({ default: m.VoiceTerminalAssistant })));
++const TradingChart = lazy(() => import('./components/chart/TradingChart').then(m => ({ default: m.TradingChart })));
++const RatiosCard = lazy(() => import('./components/fundamentals/RatiosCard').then(m => ({ default: m.RatiosCard })));
++const FinancialsView = lazy(() => import('./components/fundamentals/FinancialsView').then(m => ({ default: m.FinancialsView })));
++const PeerComparison = lazy(() => import('./components/fundamentals/PeerComparison').then(m => ({ default: m.PeerComparison })));
++const ShareholdingChart = lazy(() => import('./components/fundamentals/ShareholdingChart').then(m => ({ default: m.ShareholdingChart })));
++const DealsAndFilings = lazy(() => import('./components/fundamentals/DealsAndFilings').then(m => ({ default: m.DealsAndFilings })));
++const OptionChainView = lazy(() => import('./components/options/OptionChainView').then(m => ({ default: m.OptionChainView })));
++const StockScreener = lazy(() => import('./components/screener/StockScreener').then(m => ({ default: m.StockScreener })));
++const PortfolioManager = lazy(() => import('./components/portfolio/PortfolioManager').then(m => ({ default: m.PortfolioManager })));
++const HealthReportCard = lazy(() => import('./components/ai/HealthReportCard').then(m => ({ default: m.HealthReportCard })));
++const PatternScanner = lazy(() => import('./components/ai/PatternScanner').then(m => ({ default: m.PatternScanner })));
++const AiAssistant = lazy(() => import('./components/ai/AiAssistant').then(m => ({ default: m.AiAssistant })));
++const SectorHeatmap = lazy(() => import('./components/market/SectorHeatmap').then(m => ({ default: m.SectorHeatmap })));
++const GlobalMarkets = lazy(() => import('./components/market/GlobalMarkets').then(m => ({ default: m.GlobalMarkets })));
++const NewsAndEvents = lazy(() => import('./components/market/NewsAndEvents').then(m => ({ default: m.NewsAndEvents })));
++
++const PanelFallback: React.FC = () => (
++  <div className="flex items-center justify-center py-16 text-xs text-slate-500 animate-pulse">Loading…</div>
++);
++
+ export const TerminalDashboard: React.FC = () => {
+   const [stocks, setStocks] = useState<StockQuote[]>(marketEngine.getStocks());
+   const [indices, setIndices] = useState<MarketIndex[]>(marketEngine.getIndices());
+@@ -256,6 +262,7 @@ export const TerminalDashboard: React.FC = () => {
+ 
+         {/* Center Workspace (Tabs Content) */}
+         <main className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 max-w-[1800px] w-full">
++          <Suspense fallback={<PanelFallback />}>
+           {/* TAB 1: Trading Chart View */}
+           {activeTab === 'chart' && (
+             <div className="space-y-4">
+@@ -352,6 +359,7 @@ export const TerminalDashboard: React.FC = () => {
+               <NewsAndEvents />
+             </div>
+           )}
++          </Suspense>
+         </main>
+       </div>
+ 
+@@ -378,7 +386,8 @@ export const TerminalDashboard: React.FC = () => {
+       />
+ 
+       {/* Voice Command Assistant Modal */}
+-      <VoiceTerminalAssistant
++      <Suspense fallback={null}>
++        <VoiceTerminalAssistant
+         isOpen={isVoiceOpen}
+         onClose={() => setIsVoiceOpen(false)}
+         availableStocks={stocks}
+@@ -386,10 +395,11 @@ export const TerminalDashboard: React.FC = () => {
+         onSelectStock={handleSelectStock}
+         onSwitchTab={setActiveTab}
+         onFilterWatchlist={setWatchlistFilter}
+-        onOpenSearchWithQuery={(q) => {
++        onOpenSearchWithQuery={() => {
+           setIsSearchOpen(true);
+         }}
+       />
++      </Suspense>
+     </div>
+   );
+ };
+@@ -402,7 +412,10 @@ export const App: React.FC = () => {
+   return (
+     <BrowserRouter>
+       <AuthProvider>
+-        {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
++        <Suspense fallback={null}>
++          {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
++        </Suspense>
++        <Suspense fallback={<PanelFallback />}>
+         <Routes>
+           <Route path="/login" element={<LoginPage />} />
+           <Route path="/signup" element={<SignupPage />} />
+@@ -416,6 +429,7 @@ export const App: React.FC = () => {
+             }
+           />
+         </Routes>
++        </Suspense>
+       </AuthProvider>
+     </BrowserRouter>
+   );
+-- 
+2.43.0
+
+From ea91262352a9e81817fb6ac30275c9385d72c8b9 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Fri, 4 Dec 2026 08:44:20 +0000
+Subject: [PATCH 2/4] test: add Vitest suite for tax, technical indicators and
+ market hours; fix RSI returning ~99.01 instead of 100 when there are no
+ losses
+
+---
+ package-lock.json                             | 326 +++++++++++++++---
+ package.json                                  |   7 +-
+ src/services/__tests__/marketStatus.test.ts   |  56 +++
+ src/services/__tests__/taxEngine.test.ts      | 110 ++++++
+ .../__tests__/technicalEngine.test.ts         | 113 ++++++
+ src/services/technicalEngine.ts               |   9 +-
+ vitest.config.ts                              |   8 +
+ 7 files changed, 572 insertions(+), 57 deletions(-)
+ create mode 100644 src/services/__tests__/marketStatus.test.ts
+ create mode 100644 src/services/__tests__/taxEngine.test.ts
+ create mode 100644 src/services/__tests__/technicalEngine.test.ts
+ create mode 100644 vitest.config.ts
+
+diff --git a/package-lock.json b/package-lock.json
+index 1615767..76864bc 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -36,7 +36,8 @@
+         "postcss": "^8.5.26",
+         "tailwindcss": "^4.3.3",
+         "typescript": "~6.0.2",
+-        "vite": "^8.2.0"
++        "vite": "^8.2.0",
++        "vitest": "^5.1.2"
+       }
+     },
+     "node_modules/@babel/runtime": {
+@@ -84,9 +85,9 @@
+       }
+     },
+     "node_modules/@jridgewell/sourcemap-codec": {
+-      "version": "1.5.5",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.5.5.tgz",
+-      "integrity": "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==",
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
++      "integrity": "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==",
+       "license": "MIT"
+     },
+     "node_modules/@jridgewell/trace-mapping": {
+@@ -121,7 +122,6 @@
+       "version": "0.146.0",
+       "resolved": "https://registry.npmjs.org/@oxc-project/types/-/types-0.146.0.tgz",
+       "integrity": "sha512-XC0QsnnhVe7sLIWmYmdPw7x5P0h4W8vUU3Nv1ySgWXtvCz8NizoAEpGXA0sOYoJQV2Rl13LgURAHQ5cI5ILCSA==",
+-      "dev": true,
+       "license": "MIT",
+       "funding": {
+         "url": "https://github.com/sponsors/Boshen"
+@@ -571,7 +571,6 @@
+       "cpu": [
+         "arm"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -588,7 +587,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -605,7 +603,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -622,7 +619,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -639,7 +635,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -656,7 +651,6 @@
+       "cpu": [
+         "arm"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -673,7 +667,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -690,7 +683,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -707,7 +699,6 @@
+       "cpu": [
+         "ppc64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -724,7 +715,6 @@
+       "cpu": [
+         "s390x"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -741,7 +731,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -758,7 +747,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -775,7 +763,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -792,7 +779,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -809,7 +795,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -823,7 +808,6 @@
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz",
+       "integrity": "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==",
+-      "dev": true,
+       "license": "MIT"
+     },
+     "node_modules/@standard-schema/spec": {
+@@ -1449,6 +1433,17 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/@types/chai": {
++      "version": "5.2.3",
++      "resolved": "https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz",
++      "integrity": "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/deep-eql": "*",
++        "assertion-error": "^2.0.1"
++      }
++    },
+     "node_modules/@types/d3-array": {
+       "version": "3.2.2",
+       "resolved": "https://registry.npmjs.org/@types/d3-array/-/d3-array-3.2.2.tgz",
+@@ -1512,17 +1507,31 @@
+       "integrity": "sha512-Ps3T8E8dZDam6fUyNiMkekK3XUsaUEik+idO9/YjPtfj2qruF8tFBXS7XhtE4iIXBLxhmLjP3SXpLhVf21I9Lw==",
+       "license": "MIT"
+     },
++    "node_modules/@types/deep-eql": {
++      "version": "4.0.2",
++      "resolved": "https://registry.npmjs.org/@types/deep-eql/-/deep-eql-4.0.2.tgz",
++      "integrity": "sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/@types/draco3d": {
+       "version": "1.4.10",
+       "resolved": "https://registry.npmjs.org/@types/draco3d/-/draco3d-1.4.10.tgz",
+       "integrity": "sha512-AX22jp8Y7wwaBgAixaSvkoG4M/+PlAcm3Qs4OW8yT9DM4xUpWKeFhLueTAyZF39pviAdcDdeJoACapiAceqNcw==",
+       "license": "MIT"
+     },
++    "node_modules/@types/estree": {
++      "version": "1.0.11",
++      "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz",
++      "integrity": "sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/@types/node": {
+       "version": "24.13.3",
+       "resolved": "https://registry.npmjs.org/@types/node/-/node-24.13.3.tgz",
+       "integrity": "sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "undici-types": "~7.18.0"
+@@ -1538,7 +1547,6 @@
+       "version": "19.2.18",
+       "resolved": "https://registry.npmjs.org/@types/react/-/react-19.2.18.tgz",
+       "integrity": "sha512-AnzbBERsrLKtk2XSfTbYRLjQPdy116Sty4q+T+Bp3IC4l6jNBvreVPAHmpq9qhXQM7CXZPjLVmGMw9sy+hxQ3w==",
+-      "dev": true,
+       "license": "MIT",
+       "dependencies": {
+         "csstype": "^3.2.2"
+@@ -1643,6 +1651,64 @@
+         }
+       }
+     },
++    "node_modules/@vitest/mocker": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-5.1.2.tgz",
++      "integrity": "sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/trace-mapping": "0.3.31",
++        "@vitest/spy": "5.1.2",
++        "estree-walker": "^3.0.3",
++        "magic-string": "^1.4.5"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      },
++      "peerDependencies": {
++        "msw": "^2.4.9 || ^3.0.0",
++        "vite": "^6.0.0 || ^7.0.0 || ^8.0.0"
++      },
++      "peerDependenciesMeta": {
++        "msw": {
++          "optional": true
++        },
++        "vite": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@vitest/mocker/node_modules/magic-string": {
++      "version": "1.4.5",
++      "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-1.4.5.tgz",
++      "integrity": "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.6.0"
++      }
++    },
++    "node_modules/@vitest/spy": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-5.1.2.tgz",
++      "integrity": "sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==",
++      "dev": true,
++      "license": "MIT",
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/assertion-error": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
++      "integrity": "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      }
++    },
+     "node_modules/autoprefixer": {
+       "version": "10.5.4",
+       "resolved": "https://registry.npmjs.org/autoprefixer/-/autoprefixer-10.5.4.tgz",
+@@ -1824,6 +1890,16 @@
+         "url": "https://www.paypal.me/kirilvatev"
+       }
+     },
++    "node_modules/chai": {
++      "version": "6.3.0",
++      "resolved": "https://registry.npmjs.org/chai/-/chai-6.3.0.tgz",
++      "integrity": "sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/clsx": {
+       "version": "2.1.1",
+       "resolved": "https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz",
+@@ -1882,7 +1958,6 @@
+       "version": "3.2.3",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz",
+       "integrity": "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==",
+-      "dev": true,
+       "license": "MIT"
+     },
+     "node_modules/d3-array": {
+@@ -2056,6 +2131,13 @@
+         "node": ">=10.13.0"
+       }
+     },
++    "node_modules/es-module-lexer": {
++      "version": "2.3.2",
++      "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-2.3.2.tgz",
++      "integrity": "sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/es-toolkit": {
+       "version": "1.51.0",
+       "resolved": "https://registry.npmjs.org/es-toolkit/-/es-toolkit-1.51.0.tgz",
+@@ -2078,12 +2160,32 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/estree-walker": {
++      "version": "3.0.3",
++      "resolved": "https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz",
++      "integrity": "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/estree": "^1.0.0"
++      }
++    },
+     "node_modules/eventemitter3": {
+       "version": "5.0.4",
+       "resolved": "https://registry.npmjs.org/eventemitter3/-/eventemitter3-5.0.4.tgz",
+       "integrity": "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==",
+       "license": "MIT"
+     },
++    "node_modules/expect-type": {
++      "version": "1.4.0",
++      "resolved": "https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz",
++      "integrity": "sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=12.0.0"
++      }
++    },
+     "node_modules/fancy-canvas": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/fancy-canvas/-/fancy-canvas-2.1.0.tgz",
+@@ -2094,7 +2196,6 @@
+       "version": "6.5.0",
+       "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+       "integrity": "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==",
+-      "dev": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=12.0.0"
+@@ -2132,7 +2233,6 @@
+       "version": "2.3.3",
+       "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+       "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
+-      "dev": true,
+       "hasInstallScript": true,
+       "license": "MIT",
+       "optional": true,
+@@ -2261,7 +2361,6 @@
+       "version": "1.33.0",
+       "resolved": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz",
+       "integrity": "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==",
+-      "dev": true,
+       "license": "MPL-2.0",
+       "dependencies": {
+         "detect-libc": "^2.0.3"
+@@ -2294,7 +2393,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2315,7 +2413,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2336,7 +2433,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2357,7 +2453,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2378,7 +2473,6 @@
+       "cpu": [
+         "arm"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2399,7 +2493,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2420,7 +2513,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2441,7 +2533,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2462,7 +2553,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2483,7 +2573,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2504,7 +2593,6 @@
+       "cpu": [
+         "x64"
+       ],
+-      "dev": true,
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -2574,7 +2662,6 @@
+       "version": "3.3.18",
+       "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.18.tgz",
+       "integrity": "sha512-DTg4MJbGMWkfi6VZFdNt2/caMbQy4Ou+Op/hJQvGEWcnVfoA1QA+xzRKAzw9jD6+GVOOeYr/mIcuDSdug6F6+w==",
+-      "dev": true,
+       "funding": [
+         {
+           "type": "github",
+@@ -2599,6 +2686,20 @@
+         "node": ">=18"
+       }
+     },
++    "node_modules/obug": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/obug/-/obug-3.0.0.tgz",
++      "integrity": "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==",
++      "dev": true,
++      "funding": [
++        "https://github.com/sponsors/sxzz",
++        "https://opencollective.com/debug"
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=12.20.0"
++      }
++    },
+     "node_modules/oxlint": {
+       "version": "1.79.0",
+       "resolved": "https://registry.npmjs.org/oxlint/-/oxlint-1.79.0.tgz",
+@@ -2661,14 +2762,12 @@
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+       "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",
+-      "dev": true,
+       "license": "ISC"
+     },
+     "node_modules/picomatch": {
+-      "version": "4.0.5",
+-      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz",
+-      "integrity": "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A==",
+-      "dev": true,
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
++      "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=12"
+@@ -2681,7 +2780,6 @@
+       "version": "8.5.26",
+       "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.26.tgz",
+       "integrity": "sha512-u82N74LFzG8ca+dD8puPnplTXoGH4fTPpVGuIbt36G3qvNlkvfD0lEAZSxaly3KX8TS/L1A1gsCEmvKmBcVbkQ==",
+-      "dev": true,
+       "funding": [
+         {
+           "type": "opencollective",
+@@ -2896,7 +2994,6 @@
+       "version": "1.2.5",
+       "resolved": "https://registry.npmjs.org/rolldown/-/rolldown-1.2.5.tgz",
+       "integrity": "sha512-VD2IE5PUG4Oj8zz2VGykiYd5wbnjdIiSsNQb8Qu5B+noEp+A78mu2iVvpp27g8es14Tk9rofNs5Tku9iQCS4fA==",
+-      "dev": true,
+       "license": "MIT",
+       "dependencies": {
+         "@oxc-project/types": "=0.146.0",
+@@ -2994,6 +3091,13 @@
+       "integrity": "sha512-hNKz8phvYLPEcRkeG1rsGmV5ChMjKDAWU7/OJJdDErPBNChQXxCo3WZurGpnWc6gZhAzEPFad1aVgyOANH1sMw==",
+       "license": "MIT"
+     },
++    "node_modules/std-env": {
++      "version": "4.3.0",
++      "resolved": "https://registry.npmjs.org/std-env/-/std-env-4.3.0.tgz",
++      "integrity": "sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/suspend-react": {
+       "version": "0.1.3",
+       "resolved": "https://registry.npmjs.org/suspend-react/-/suspend-react-0.1.3.tgz",
+@@ -3076,11 +3180,30 @@
+       "integrity": "sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg==",
+       "license": "MIT"
+     },
++    "node_modules/tinybench": {
++      "version": "6.2.5",
++      "resolved": "https://registry.npmjs.org/tinybench/-/tinybench-6.2.5.tgz",
++      "integrity": "sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=20.0.0"
++      }
++    },
++    "node_modules/tinyexec": {
++      "version": "1.4.0",
++      "resolved": "https://registry.npmjs.org/tinyexec/-/tinyexec-1.4.0.tgz",
++      "integrity": "sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/tinyglobby": {
+       "version": "0.2.17",
+       "resolved": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+       "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
+-      "dev": true,
+       "license": "MIT",
+       "dependencies": {
+         "fdir": "^6.5.0",
+@@ -3184,7 +3307,7 @@
+       "version": "7.18.2",
+       "resolved": "https://registry.npmjs.org/undici-types/-/undici-types-7.18.2.tgz",
+       "integrity": "sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/update-browserslist-db": {
+@@ -3262,7 +3385,6 @@
+       "version": "8.2.2",
+       "resolved": "https://registry.npmjs.org/vite/-/vite-8.2.2.tgz",
+       "integrity": "sha512-cFKLV/PRgAUlIRm5WjMjJ86jrftzpqcgH+Us+DS8mI3CDNiH30Whrz8uHL3+MOLPAgqbMBAqWdAHAphOAM+z/Q==",
+-      "dev": true,
+       "license": "MIT",
+       "dependencies": {
+         "lightningcss": "^1.33.0",
+@@ -3336,6 +3458,99 @@
+         }
+       }
+     },
++    "node_modules/vitest": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/vitest/-/vitest-5.1.2.tgz",
++      "integrity": "sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/chai": "^5.2.2",
++        "@vitest/mocker": "5.1.2",
++        "chai": "^6.3.0",
++        "es-module-lexer": "^2.3.2",
++        "expect-type": "^1.4.0",
++        "magic-string": "^1.4.5",
++        "obug": "^3.0.0",
++        "picomatch": "^4.0.7",
++        "std-env": "^4.3.0",
++        "tinybench": "^6.2.3",
++        "tinyexec": "^1.3.1",
++        "tinyglobby": "^0.2.17",
++        "why-is-node-running": "3.2.1"
++      },
++      "bin": {
++        "vitest": "vitest.mjs"
++      },
++      "engines": {
++        "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      },
++      "peerDependencies": {
++        "@edge-runtime/vm": "*",
++        "@opentelemetry/api": "^1.9.0",
++        "@types/node": "^22.0.0 || >=24.0.0",
++        "@vitest/browser-playwright": "5.1.2",
++        "@vitest/browser-preview": "5.1.2",
++        "@vitest/browser-webdriverio": "^5.0.0-beta.5 || >=5.0.0",
++        "@vitest/coverage-istanbul": "5.1.2",
++        "@vitest/coverage-v8": "5.1.2",
++        "@vitest/ui": "5.1.2",
++        "happy-dom": "*",
++        "jsdom": "*",
++        "vite": "^6.4.0 || ^7.0.0 || ^8.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@edge-runtime/vm": {
++          "optional": true
++        },
++        "@opentelemetry/api": {
++          "optional": true
++        },
++        "@types/node": {
++          "optional": true
++        },
++        "@vitest/browser-playwright": {
++          "optional": true
++        },
++        "@vitest/browser-preview": {
++          "optional": true
++        },
++        "@vitest/browser-webdriverio": {
++          "optional": true
++        },
++        "@vitest/coverage-istanbul": {
++          "optional": true
++        },
++        "@vitest/coverage-v8": {
++          "optional": true
++        },
++        "@vitest/ui": {
++          "optional": true
++        },
++        "happy-dom": {
++          "optional": true
++        },
++        "jsdom": {
++          "optional": true
++        },
++        "vite": {
++          "optional": false
++        }
++      }
++    },
++    "node_modules/vitest/node_modules/magic-string": {
++      "version": "1.4.5",
++      "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-1.4.5.tgz",
++      "integrity": "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.6.0"
++      }
++    },
+     "node_modules/webgl-constants": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/webgl-constants/-/webgl-constants-1.1.1.tgz",
+@@ -3362,6 +3577,19 @@
+         "node": ">= 8"
+       }
+     },
++    "node_modules/why-is-node-running": {
++      "version": "3.2.1",
++      "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-3.2.1.tgz",
++      "integrity": "sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==",
++      "dev": true,
++      "license": "MIT",
++      "bin": {
++        "why-is-node-running": "cli.js"
++      },
++      "engines": {
++        "node": ">=20.11"
++      }
++    },
+     "node_modules/zustand": {
+       "version": "5.0.15",
+       "resolved": "https://registry.npmjs.org/zustand/-/zustand-5.0.15.tgz",
+diff --git a/package.json b/package.json
+index e12f376..1e15c46 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,9 @@
+     "dev": "vite",
+     "build": "tsc -b && vite build",
+     "lint": "oxlint",
+-    "preview": "vite preview"
++    "preview": "vite preview",
++    "test": "vitest run",
++    "test:watch": "vitest"
+   },
+   "dependencies": {
+     "@react-three/drei": "^10.7.8",
+@@ -38,6 +40,7 @@
+     "postcss": "^8.5.26",
+     "tailwindcss": "^4.3.3",
+     "typescript": "~6.0.2",
+-    "vite": "^8.2.0"
++    "vite": "^8.2.0",
++    "vitest": "^5.1.2"
+   }
+ }
+diff --git a/src/services/__tests__/marketStatus.test.ts b/src/services/__tests__/marketStatus.test.ts
+new file mode 100644
+index 0000000..0ecfa67
+--- /dev/null
++++ b/src/services/__tests__/marketStatus.test.ts
+@@ -0,0 +1,56 @@
++import { describe, it, expect, afterEach, vi } from 'vitest';
++
++// marketEngine kicks off a network sync on import; stub fetch so tests stay offline.
++vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
++
++import { getIndianMarketStatus } from '../marketEngine';
++
++// IST = UTC+5:30. Build the UTC instant for a given IST wall-clock time;
++// getIndianMarketStatus should give the same answer regardless of machine timezone.
++const atIst = (isoDate: string, hh: number, mm: number) => {
++  const utcMinutes = hh * 60 + mm - 330;
++  const d = new Date(`${isoDate}T00:00:00Z`);
++  d.setUTCMinutes(utcMinutes);
++  return d;
++};
++
++describe('getIndianMarketStatus', () => {
++  afterEach(() => vi.useRealTimers());
++
++  const at = (d: Date) => {
++    vi.useFakeTimers();
++    vi.setSystemTime(d);
++    return getIndianMarketStatus();
++  };
++
++  it('is OPEN mid-session on a weekday', () => {
++    const s = at(atIst('2026-06-16', 11, 0)); // Tuesday
++    expect(s.isOpen).toBe(true);
++    expect(s.state).toBe('OPEN');
++  });
++
++  it('is PRE_MARKET at 09:05', () => {
++    expect(at(atIst('2026-06-16', 9, 5)).state).toBe('PRE_MARKET');
++  });
++
++  it('opens exactly at 09:15', () => {
++    expect(at(atIst('2026-06-16', 9, 15)).state).toBe('OPEN');
++  });
++
++  it('is CLOSED before pre-market and late evening', () => {
++    expect(at(atIst('2026-06-16', 7, 0)).state).toBe('CLOSED');
++    expect(at(atIst('2026-06-16', 20, 0)).state).toBe('CLOSED');
++  });
++
++  it('is POST_MARKET at 15:45', () => {
++    expect(at(atIst('2026-06-16', 15, 45)).state).toBe('POST_MARKET');
++  });
++
++  it('is CLOSED all day on weekends', () => {
++    const sat = at(atIst('2026-06-13', 11, 0));
++    const sun = at(atIst('2026-06-14', 11, 0));
++    expect(sat.state).toBe('CLOSED');
++    expect(sat.label).toContain('Saturday');
++    expect(sun.label).toContain('Sunday');
++  });
++});
+diff --git a/src/services/__tests__/taxEngine.test.ts b/src/services/__tests__/taxEngine.test.ts
+new file mode 100644
+index 0000000..2b0ee2d
+--- /dev/null
++++ b/src/services/__tests__/taxEngine.test.ts
+@@ -0,0 +1,110 @@
++import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
++import { TaxEngine } from '../taxEngine';
++import type { PortfolioHolding } from '../../types/portfolio';
++import type { StockQuote } from '../../types/stock';
++
++const NOW = new Date('2026-06-15T10:00:00Z');
++
++const holding = (over: Partial<PortfolioHolding>): PortfolioHolding => ({
++  id: 'h1',
++  symbol: 'TCS',
++  name: 'TCS',
++  quantity: 10,
++  avgBuyPrice: 1000,
++  buyDate: '2026-01-01',
++  exchange: 'NSE',
++  sector: 'IT',
++  marketCapCategory: 'Large',
++  ...over,
++});
++
++const quotes = (prices: Record<string, number>) =>
++  new Map(Object.entries(prices).map(([s, ltp]) => [s, { symbol: s, ltp } as StockQuote]));
++
++describe('TaxEngine.calculateIndianCapitalGains', () => {
++  beforeEach(() => {
++    vi.useFakeTimers();
++    vi.setSystemTime(NOW);
++  });
++  afterEach(() => vi.useRealTimers());
++
++  it('taxes short-term gains (<365 days) at a flat 20%', () => {
++    const r = TaxEngine.calculateIndianCapitalGains(
++      [holding({ buyDate: '2026-03-01' })],
++      quotes({ TCS: 1500 }),
++    );
++    expect(r.stcgGains).toBe(5000);
++    expect(r.stcgTax).toBe(1000);
++    expect(r.ltcgGains).toBe(0);
++    expect(r.totalTaxLiability).toBe(1000);
++  });
++
++  it('applies the ₹1,25,000 exemption to long-term gains, then 12.5%', () => {
++    // gain = (2000-1000) * 300 = 3,00,000 -> taxable 1,75,000 -> tax 21,875
++    const r = TaxEngine.calculateIndianCapitalGains(
++      [holding({ buyDate: '2024-01-01', quantity: 300 })],
++      quotes({ TCS: 2000 }),
++    );
++    expect(r.ltcgGains).toBe(300000);
++    expect(r.ltcgExemption).toBe(125000);
++    expect(r.taxableLtcg).toBe(175000);
++    expect(r.ltcgTax).toBe(21875);
++  });
++
++  it('charges no LTCG tax when gains are within the exemption', () => {
++    const r = TaxEngine.calculateIndianCapitalGains(
++      [holding({ buyDate: '2024-01-01', quantity: 100 })],
++      quotes({ TCS: 1500 }), // 50,000 gain
++    );
++    expect(r.taxableLtcg).toBe(0);
++    expect(r.ltcgTax).toBe(0);
++  });
++
++  it('falls back to buy price (zero profit) when no quote is available', () => {
++    const r = TaxEngine.calculateIndianCapitalGains([holding({})], new Map());
++    expect(r.totalTaxLiability).toBe(0);
++  });
++
++  it('currently ignores losses (no set-off) — documents existing behaviour', () => {
++    const r = TaxEngine.calculateIndianCapitalGains(
++      [
++        holding({ id: 'a', symbol: 'AAA', buyDate: '2026-03-01' }),
++        holding({ id: 'b', symbol: 'BBB', buyDate: '2026-03-01' }),
++      ],
++      quotes({ AAA: 1500, BBB: 500 }),
++    );
++    expect(r.stcgGains).toBe(5000); // the 5,000 loss on BBB is not netted off
++  });
++});
++
++describe('TaxEngine.calculateSipProjection', () => {
++  it('returns one row per year and tracks invested amount', () => {
++    const rows = TaxEngine.calculateSipProjection(10000, 12, 5);
++    expect(rows).toHaveLength(5);
++    expect(rows[0].investedAmount).toBe(120000);
++    expect(rows[4].investedAmount).toBe(600000);
++  });
++
++  it('with 0% return, value equals invested amount', () => {
++    const rows = TaxEngine.calculateSipProjection(5000, 0, 3);
++    rows.forEach(r => {
++      expect(r.totalValue).toBe(r.investedAmount);
++      expect(r.estimatedReturns).toBe(0);
++    });
++  });
++
++  it('grows monotonically and beats invested amount at positive returns', () => {
++    const rows = TaxEngine.calculateSipProjection(10000, 12, 10);
++    for (let i = 1; i < rows.length; i++) {
++      expect(rows[i].totalValue).toBeGreaterThan(rows[i - 1].totalValue);
++    }
++    expect(rows[9].totalValue).toBeGreaterThan(rows[9].investedAmount);
++  });
++
++  it('step-up increases contributions from year 2 onward', () => {
++    const flat = TaxEngine.calculateSipProjection(10000, 10, 3, 0);
++    const stepped = TaxEngine.calculateSipProjection(10000, 10, 3, 10);
++    expect(stepped[0].investedAmount).toBe(flat[0].investedAmount);
++    expect(stepped[1].investedAmount).toBeGreaterThan(flat[1].investedAmount);
++  });
++});
+diff --git a/src/services/__tests__/technicalEngine.test.ts b/src/services/__tests__/technicalEngine.test.ts
+new file mode 100644
+index 0000000..4dc5bd6
+--- /dev/null
++++ b/src/services/__tests__/technicalEngine.test.ts
+@@ -0,0 +1,113 @@
++import { describe, it, expect } from 'vitest';
++import { TechnicalEngine } from '../technicalEngine';
++import type { OHLCV } from '../../types/stock';
++
++const candle = (i: number, close: number, extra: Partial<OHLCV> = {}): OHLCV => ({
++  time: `2026-01-${String(i + 1).padStart(2, '0')}`,
++  open: close,
++  high: close + 1,
++  low: close - 1,
++  close,
++  volume: 1000,
++  ...extra,
++});
++
++const series = (closes: number[]) => closes.map((c, i) => candle(i, c));
++
++describe('SMA', () => {
++  it('computes rolling averages and skips the warm-up window', () => {
++    const out = TechnicalEngine.calculateSMA(series([1, 2, 3, 4, 5]), 3);
++    expect(out.map(o => o.value)).toEqual([2, 3, 4]);
++    expect(out).toHaveLength(3);
++  });
++
++  it('returns nothing when there is not enough data', () => {
++    expect(TechnicalEngine.calculateSMA(series([1, 2]), 5)).toEqual([]);
++  });
++});
++
++describe('EMA', () => {
++  it('seeds with the SMA of the first period', () => {
++    const out = TechnicalEngine.calculateEMA(series([2, 4, 6, 8, 10]), 3);
++    expect(out[0].value).toBe(4);
++    expect(out).toHaveLength(3);
++  });
++
++  it('returns nothing when data is shorter than the period', () => {
++    expect(TechnicalEngine.calculateEMA(series([1, 2]), 5)).toEqual([]);
++  });
++});
++
++describe('RSI', () => {
++  it('is 100 for a strictly rising series', () => {
++    const closes = Array.from({ length: 30 }, (_, i) => 100 + i);
++    const out = TechnicalEngine.calculateRSI(series(closes), 14);
++    expect(out.every(o => o.value === 100)).toBe(true);
++  });
++
++  it('is near 0 for a strictly falling series', () => {
++    const closes = Array.from({ length: 30 }, (_, i) => 200 - i);
++    const out = TechnicalEngine.calculateRSI(series(closes), 14);
++    expect(out[out.length - 1].value).toBeLessThan(1);
++  });
++
++  it('stays within 0-100 on noisy data', () => {
++    const closes = Array.from({ length: 60 }, (_, i) => 100 + Math.sin(i) * 5);
++    TechnicalEngine.calculateRSI(series(closes)).forEach(o => {
++      expect(o.value).toBeGreaterThanOrEqual(0);
++      expect(o.value).toBeLessThanOrEqual(100);
++    });
++  });
++
++  it('needs more than `period` candles', () => {
++    expect(TechnicalEngine.calculateRSI(series([1, 2, 3]), 14)).toEqual([]);
++  });
++});
++
++describe('Pivot points', () => {
++  it('matches the standard formulas', () => {
++    const p = TechnicalEngine.calculatePivotPoints(110, 90, 100);
++    expect(p.pivot).toBe(100);
++    expect(p.r1).toBe(110);
++    expect(p.s1).toBe(90);
++    expect(p.r2).toBe(120);
++    expect(p.s2).toBe(80);
++  });
++});
++
++describe('VWAP', () => {
++  it('equals typical price for a single candle', () => {
++    const out = TechnicalEngine.calculateVWAP([candle(0, 100)]);
++    expect(out[0].value).toBe(100);
++  });
++
++  it('weights by volume', () => {
++    const data = [
++      candle(0, 100, { high: 100, low: 100, volume: 1000 }),
++      candle(1, 200, { high: 200, low: 200, volume: 3000 }),
++    ];
++    const out = TechnicalEngine.calculateVWAP(data);
++    expect(out[1].value).toBe(175);
++  });
++
++  it('falls back to close when volume is zero', () => {
++    const out = TechnicalEngine.calculateVWAP([candle(0, 150, { volume: 0 })]);
++    expect(out[0].value).toBe(150);
++  });
++});
++
++describe('Bollinger Bands', () => {
++  it('has upper >= middle >= lower', () => {
++    const closes = Array.from({ length: 40 }, (_, i) => 100 + Math.sin(i / 3) * 4);
++    TechnicalEngine.calculateBollingerBands(series(closes)).forEach(b => {
++      expect(b.upper).toBeGreaterThanOrEqual(b.middle);
++      expect(b.middle).toBeGreaterThanOrEqual(b.lower);
++    });
++  });
++});
++
++describe('detectPatterns', () => {
++  it('returns an empty list when there are fewer than 5 candles', () => {
++    expect(TechnicalEngine.detectPatterns(series([1, 2, 3]))).toEqual([]);
++  });
++});
+diff --git a/src/services/technicalEngine.ts b/src/services/technicalEngine.ts
+index b39d5e8..4707ab8 100644
+--- a/src/services/technicalEngine.ts
++++ b/src/services/technicalEngine.ts
+@@ -98,8 +98,8 @@ export class TechnicalEngine {
+ 
+     let avgGain = gains / period;
+     let avgLoss = losses / period;
+-    let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+-    let rsi = 100 - (100 / (1 + rs));
++    // No losses in the window means RSI is 100 by definition (avoid the rs=100 shortcut, which gives ~99.01).
++    let rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+ 
+     results.push({
+       time: data[period].time,
+@@ -114,8 +114,7 @@ export class TechnicalEngine {
+       avgGain = (avgGain * (period - 1) + gain) / period;
+       avgLoss = (avgLoss * (period - 1) + loss) / period;
+ 
+-      rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+-      rsi = 100 - (100 / (1 + rs));
++      rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+ 
+       results.push({
+         time: data[i].time,
+@@ -242,10 +241,8 @@ export class TechnicalEngine {
+ 
+     const last = data[data.length - 1];
+     const prev = data[data.length - 2];
+-    const prev2 = data[data.length - 3];
+ 
+     const bodyLast = Math.abs(last.close - last.open);
+-    const bodyPrev = Math.abs(prev.close - prev.open);
+     const rangeLast = last.high - last.low;
+     const lowerWick = Math.min(last.open, last.close) - last.low;
+     const upperWick = last.high - Math.max(last.open, last.close);
+diff --git a/vitest.config.ts b/vitest.config.ts
+new file mode 100644
+index 0000000..ceafc24
+--- /dev/null
++++ b/vitest.config.ts
+@@ -0,0 +1,8 @@
++import { defineConfig } from 'vitest/config'
++
++export default defineConfig({
++  test: {
++    environment: 'node',
++    include: ['src/**/*.test.ts'],
++  },
++})
+-- 
+2.43.0
+
+From ac354913a491072dd3d6c3a404ebe6d76e52e376 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Fri, 4 Dec 2026 08:44:20 +0000
+Subject: [PATCH 3/4] docs: fix README clone URL, document Supabase/voice/data
+ sources/scripts; replace dead env vars in .env.example
+
+---
+ .env.example | 24 ++++++++++++++++--------
+ README.md    | 46 +++++++++++++++++++++++++++++++++++++++++-----
+ 2 files changed, 57 insertions(+), 13 deletions(-)
+
+diff --git a/.env.example b/.env.example
+index ea88d0a..f161582 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1,17 +1,25 @@
+-# Bharat Quant Terminal Environment Variables
+-# Provider mode: 'yahoo' (default, free delayed data) | 'angelone' | 'upstox' | 'zerodha'
+-DATA_PROVIDER=yahoo
++# Bharat Quant Terminal — environment variables
++# Copy to `.env` (never commit it) and fill in the values.
+ 
+-# Optional: Angel One SmartAPI (for true sub-second live ticks)
++# --- Supabase auth & persistence (required for login / signup) ---
++# Find these in Supabase → Project Settings → API.
++# The anon key is safe to expose to the browser; RLS policies in supabase/schema.sql protect the data.
++# If VITE_SUPABASE_ANON_KEY is empty, auth is treated as not configured.
++VITE_SUPABASE_URL=https://your-project-ref.supabase.co
++VITE_SUPABASE_ANON_KEY=
++
++# --- Market data ---
++# Quotes and candles currently come from Yahoo Finance (free, ~15 min delayed)
++# via the serverless proxy in /api. No key is needed.
++#
++# NOT YET IMPLEMENTED — placeholders for future broker feeds. Nothing in the
++# code reads these today:
++# DATA_PROVIDER=yahoo
+ # ANGEL_API_KEY=
+ # ANGEL_CLIENT_CODE=
+ # ANGEL_PIN=
+ # ANGEL_TOTP_SECRET=
+-
+-# Optional: Upstox API v2
+ # UPSTOX_API_KEY=
+ # UPSTOX_API_SECRET=
+-
+-# Optional: Zerodha Kite Connect
+ # ZERODHA_API_KEY=
+ # ZERODHA_ACCESS_TOKEN=
+diff --git a/README.md b/README.md
+index a15da01..a0d5019 100644
+--- a/README.md
++++ b/README.md
+@@ -78,10 +78,27 @@ A professional-grade, high-performance real-time stock analysis and research pla
+ 
+ ## 🛠️ Tech Stack
+ 
+-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, Lucide Icons, Recharts
++- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Lucide Icons, Recharts
+ - **Charting**: TradingView Lightweight Charts (`lightweight-charts` v5)
+-- **Data Engine**: Real-time tick generator & price simulation engine for NSE/BSE equities & indices
++- **3D intro**: Three.js via `@react-three/fiber` / `drei` (lazy-loaded, with a CSS fallback for no-WebGL / reduced-motion)
++- **Auth & storage**: Supabase (email + Google/GitHub OAuth, profiles & watchlists with Row Level Security — see `supabase/schema.sql`)
++- **Backend**: Vercel serverless functions in `/api` (`market-data`, `history`) proxying Yahoo Finance, so the browser never calls it directly
++- **Voice**: Browser Web Speech API for voice commands (`Ctrl/Cmd + M`)
+ - **Tax Engine**: Indian Income Tax Act Sec 111A & 112A (Budget 2024-2025 rules)
++- **Testing**: Vitest
++
++---
++
++## 📡 Data Sources — What's Real and What Isn't
++
++| Module | Source |
++|---|---|
++| Quotes, indices, historical candles | **Real** — Yahoo Finance (NSE/BSE, ~15 min delayed), with hardcoded fallback values if the feed is unavailable |
++| Intraday ticks between syncs | **Simulated** by the in-app price engine |
++| Financial statements, shareholding, bulk/block deals, option chain, news, FII/DII, global markets | **Static sample data** in `src/data/` |
++| AI health score, pattern markers, "why did it move", research assistant | **Rule-based heuristics** (`aiInsightsEngine.ts`) — not an LLM |
++
++Treat everything outside the first row as illustrative.
+ 
+ ---
+ 
+@@ -95,8 +112,8 @@ A professional-grade, high-performance real-time stock analysis and research pla
+ 
+ 1. **Clone the repository:**
+    ```bash
+-   git clone https://github.com/YOUR_USERNAME/indian-stock-analyzer.git
+-   cd indian-stock-analyzer
++   git clone https://github.com/KAVYASHAH180/STOCK-MARKET.git
++   cd STOCK-MARKET
+    ```
+ 
+ 2. **Install dependencies:**
+@@ -110,16 +127,35 @@ A professional-grade, high-performance real-time stock analysis and research pla
+    ```
+    Open [http://localhost:3000](http://localhost:3000) in your browser.
+ 
+-4. **Build for production:**
++4. **Configure environment variables** (needed for login/signup):
++   ```bash
++   cp .env.example .env
++   # then set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
++   ```
++   Run `supabase/schema.sql` in your Supabase project's SQL editor to create the tables.
++
++5. **Build for production:**
+    ```bash
+    npm run build
+    npm run preview
+    ```
+ 
++### Scripts
++| Command | What it does |
++|---|---|
++| `npm run dev` | Dev server on port 3000, including the `/api` routes |
++| `npm run build` | Typecheck (`tsc -b`) + production build |
++| `npm run lint` | Lint with oxlint |
++| `npm test` | Run unit tests (Vitest) |
++
++### Deploying
++The repo is set up for Vercel: `vercel.json` rewrites `/api/*` to the serverless functions and everything else to the SPA. Add the two `VITE_SUPABASE_*` variables in the Vercel project settings.
++
+ ---
+ 
+ ## ⌨️ Shortcuts & Navigation
+ - Press **`Ctrl + K`** (or **`Cmd + K`**) to open the fuzzy stock search palette across 100+ NSE/BSE listed companies.
++- Press **`Ctrl + M`** (or **`Cmd + M`**) to open the voice command assistant.
+ - Click any peer stock or watchlist item to instantly load its full chart, financials, and option chain.
+ 
+ ---
+-- 
+2.43.0
+
+From 30a06cd5fc9b2b9986bb6807876639701a469176 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Fri, 4 Dec 2026 08:44:20 +0000
+Subject: [PATCH 4/4] chore: remove unused imports and variables flagged by
+ oxlint (68 -> 13 warnings)
+
+---
+ src/components/ai/AiAssistant.tsx                 | 2 +-
+ src/components/ai/HealthReportCard.tsx            | 1 -
+ src/components/ai/PatternScanner.tsx              | 4 ++--
+ src/components/chart/TradingChart.tsx             | 4 +---
+ src/components/common/MarketTicker.tsx            | 3 +--
+ src/components/common/StockSearchModal.tsx        | 2 +-
+ src/components/fundamentals/DealsAndFilings.tsx   | 2 +-
+ src/components/fundamentals/FinancialsView.tsx    | 3 +--
+ src/components/fundamentals/PeerComparison.tsx    | 2 +-
+ src/components/fundamentals/RatiosCard.tsx        | 2 +-
+ src/components/fundamentals/ShareholdingChart.tsx | 2 +-
+ src/components/market/GlobalMarkets.tsx           | 2 +-
+ src/components/market/NewsAndEvents.tsx           | 2 +-
+ src/components/market/SectorHeatmap.tsx           | 2 +-
+ src/components/options/OptionChainView.tsx        | 2 +-
+ src/components/portfolio/AssetAllocation.tsx      | 5 ++---
+ src/components/portfolio/PortfolioManager.tsx     | 2 --
+ src/components/portfolio/SipSimulator.tsx         | 2 +-
+ src/components/portfolio/TaxEstimator.tsx         | 2 +-
+ src/components/screener/StockScreener.tsx         | 6 +++---
+ 20 files changed, 22 insertions(+), 30 deletions(-)
+
+diff --git a/src/components/ai/AiAssistant.tsx b/src/components/ai/AiAssistant.tsx
+index 5a28768..0845d8d 100644
+--- a/src/components/ai/AiAssistant.tsx
++++ b/src/components/ai/AiAssistant.tsx
+@@ -1,7 +1,7 @@
+ import React, { useState } from 'react';
+ import { StockQuote } from '../../types/stock';
+ import { AIInsightsEngine } from '../../services/aiInsightsEngine';
+-import { Bot, Send, User, Sparkles, MessageSquare } from 'lucide-react';
++import { Bot, Send, User } from 'lucide-react';
+ 
+ interface AiAssistantProps {
+   activeStock: StockQuote;
+diff --git a/src/components/ai/HealthReportCard.tsx b/src/components/ai/HealthReportCard.tsx
+index c4871d6..e9b3519 100644
+--- a/src/components/ai/HealthReportCard.tsx
++++ b/src/components/ai/HealthReportCard.tsx
+@@ -3,7 +3,6 @@ import { StockQuote } from '../../types/stock';
+ import { AIInsightsEngine } from '../../services/aiInsightsEngine';
+ import { 
+   Bot, 
+-  Award, 
+   TrendingUp, 
+   ShieldCheck, 
+   AlertTriangle, 
+diff --git a/src/components/ai/PatternScanner.tsx b/src/components/ai/PatternScanner.tsx
+index 9525f8f..d6c6b31 100644
+--- a/src/components/ai/PatternScanner.tsx
++++ b/src/components/ai/PatternScanner.tsx
+@@ -1,8 +1,8 @@
+ import React from 'react';
+ import { StockQuote } from '../../types/stock';
+ import { marketEngine } from '../../services/marketEngine';
+-import { TechnicalEngine, DetectedPattern } from '../../services/technicalEngine';
+-import { Sparkles, ArrowUpRight, ArrowDownRight, Target, Shield } from 'lucide-react';
++import { TechnicalEngine } from '../../services/technicalEngine';
++import { Sparkles, Target, Shield } from 'lucide-react';
+ 
+ interface PatternScannerProps {
+   stocks: StockQuote[];
+diff --git a/src/components/chart/TradingChart.tsx b/src/components/chart/TradingChart.tsx
+index ecdfba0..eb88c49 100644
+--- a/src/components/chart/TradingChart.tsx
++++ b/src/components/chart/TradingChart.tsx
+@@ -16,7 +16,7 @@ import { LivePriceService } from '../../services/livePriceService';
+ import { TechnicalEngine } from '../../services/technicalEngine';
+ import { TimeframeSelector } from './TimeframeSelector';
+ import { IndicatorControls, ActiveIndicators } from './IndicatorControls';
+-import { TrendingUp, TrendingDown, Maximize2, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
++import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+ 
+ interface TradingChartProps {
+   stock: StockQuote;
+@@ -25,11 +25,9 @@ interface TradingChartProps {
+ export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
+   const chartContainerRef = useRef<HTMLDivElement>(null);
+   const rsiContainerRef = useRef<HTMLDivElement>(null);
+-  const macdContainerRef = useRef<HTMLDivElement>(null);
+ 
+   const chartRef = useRef<IChartApi | null>(null);
+   const rsiChartRef = useRef<IChartApi | null>(null);
+-  const macdChartRef = useRef<IChartApi | null>(null);
+ 
+   const mainSeriesRef = useRef<ISeriesApi<'Candlestick' | 'Line' | 'Area'> | null>(null);
+   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+diff --git a/src/components/common/MarketTicker.tsx b/src/components/common/MarketTicker.tsx
+index ddcb770..bbd5ef5 100644
+--- a/src/components/common/MarketTicker.tsx
++++ b/src/components/common/MarketTicker.tsx
+@@ -13,8 +13,7 @@ interface MarketTickerProps {
+ export const MarketTicker: React.FC<MarketTickerProps> = ({ 
+   indices, 
+   onSelectIndex,
+-  marketStatus,
+-  isSimulating
++  marketStatus
+ }) => {
+   return (
+     <div className="bg-[#0D111A] border-b border-[#1E293B] text-xs select-none overflow-x-auto py-1.5 px-3 flex items-center gap-6 whitespace-nowrap shadow-inner">
+diff --git a/src/components/common/StockSearchModal.tsx b/src/components/common/StockSearchModal.tsx
+index e5871bb..b9dd85f 100644
+--- a/src/components/common/StockSearchModal.tsx
++++ b/src/components/common/StockSearchModal.tsx
+@@ -1,6 +1,6 @@
+ import React, { useState, useEffect } from 'react';
+ import { StockQuote } from '../../types/stock';
+-import { Search, X, TrendingUp, TrendingDown, ArrowRight } from 'lucide-react';
++import { Search, X, TrendingUp, TrendingDown } from 'lucide-react';
+ 
+ interface StockSearchModalProps {
+   isOpen: boolean;
+diff --git a/src/components/fundamentals/DealsAndFilings.tsx b/src/components/fundamentals/DealsAndFilings.tsx
+index 9613ccd..b8531f1 100644
+--- a/src/components/fundamentals/DealsAndFilings.tsx
++++ b/src/components/fundamentals/DealsAndFilings.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import { BULK_BLOCK_DEALS, UPCOMING_CORPORATE_ACTIONS } from '../../data/institutionalFlows';
+-import { Landmark, Calendar, ArrowUpRight, ArrowDownRight, Tag } from 'lucide-react';
++import { Landmark, Calendar } from 'lucide-react';
+ 
+ interface DealsAndFilingsProps {
+   symbol: string;
+diff --git a/src/components/fundamentals/FinancialsView.tsx b/src/components/fundamentals/FinancialsView.tsx
+index 2de16d0..1c8546a 100644
+--- a/src/components/fundamentals/FinancialsView.tsx
++++ b/src/components/fundamentals/FinancialsView.tsx
+@@ -1,7 +1,7 @@
+ import React, { useState } from 'react';
+ import { CompanyFinancials, FinancialStatementRow } from '../../types/stock';
+ import { COMPANY_FINANCIALS } from '../../data/financialsData';
+-import { Table, FileSpreadsheet, Download, ChevronRight } from 'lucide-react';
++import { FileSpreadsheet, ChevronRight } from 'lucide-react';
+ 
+ interface FinancialsViewProps {
+   symbol: string;
+@@ -96,7 +96,6 @@ export const FinancialsView: React.FC<FinancialsViewProps> = ({ symbol }) => {
+                   </td>
+                   {financials.years.map(year => {
+                     const val = row.values[year];
+-                    const isPositive = typeof val === 'number' && val >= 0;
+                     return (
+                       <td
+                         key={year}
+diff --git a/src/components/fundamentals/PeerComparison.tsx b/src/components/fundamentals/PeerComparison.tsx
+index 8499b89..c5e395f 100644
+--- a/src/components/fundamentals/PeerComparison.tsx
++++ b/src/components/fundamentals/PeerComparison.tsx
+@@ -1,7 +1,7 @@
+ import React from 'react';
+ import { PeerCompany } from '../../types/stock';
+ import { SECTOR_PEERS } from '../../data/financialsData';
+-import { Users, ExternalLink, TrendingUp } from 'lucide-react';
++import { Users } from 'lucide-react';
+ 
+ interface PeerComparisonProps {
+   sector: string;
+diff --git a/src/components/fundamentals/RatiosCard.tsx b/src/components/fundamentals/RatiosCard.tsx
+index db0db89..f7f15d2 100644
+--- a/src/components/fundamentals/RatiosCard.tsx
++++ b/src/components/fundamentals/RatiosCard.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import { StockQuote } from '../../types/stock';
+-import { ShieldCheck, AlertTriangle, TrendingUp, DollarSign, PieChart, Activity } from 'lucide-react';
++import { Activity } from 'lucide-react';
+ 
+ interface RatiosCardProps {
+   stock: StockQuote;
+diff --git a/src/components/fundamentals/ShareholdingChart.tsx b/src/components/fundamentals/ShareholdingChart.tsx
+index 1d97ae6..be6d783 100644
+--- a/src/components/fundamentals/ShareholdingChart.tsx
++++ b/src/components/fundamentals/ShareholdingChart.tsx
+@@ -1,7 +1,7 @@
+ import React from 'react';
+ import { ShareholdingQuarter } from '../../types/stock';
+ import { SHAREHOLDING_DATA } from '../../data/financialsData';
+-import { PieChart, AlertTriangle, ShieldCheck, TrendingUp } from 'lucide-react';
++import { PieChart, AlertTriangle, ShieldCheck } from 'lucide-react';
+ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+ 
+ interface ShareholdingChartProps {
+diff --git a/src/components/market/GlobalMarkets.tsx b/src/components/market/GlobalMarkets.tsx
+index b264fb4..b54d395 100644
+--- a/src/components/market/GlobalMarkets.tsx
++++ b/src/components/market/GlobalMarkets.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import { GLOBAL_MARKETS, calculatePreMarketSentiment } from '../../data/globalMarkets';
+-import { Globe, TrendingUp, TrendingDown, Compass, Fuel, IndianRupee } from 'lucide-react';
++import { Globe, TrendingUp, TrendingDown, Compass } from 'lucide-react';
+ 
+ export const GlobalMarkets: React.FC = () => {
+   const sentiment = calculatePreMarketSentiment();
+diff --git a/src/components/market/NewsAndEvents.tsx b/src/components/market/NewsAndEvents.tsx
+index 08e6329..b33b0d7 100644
+--- a/src/components/market/NewsAndEvents.tsx
++++ b/src/components/market/NewsAndEvents.tsx
+@@ -1,7 +1,7 @@
+ import React from 'react';
+ import { MARKET_NEWS, ECONOMIC_CALENDAR } from '../../data/newsSentiment';
+ import { RECENT_FII_DII_FLOWS } from '../../data/institutionalFlows';
+-import { Newspaper, Calendar, Landmark, TrendingUp, TrendingDown, Clock } from 'lucide-react';
++import { Newspaper, Calendar, Landmark, Clock } from 'lucide-react';
+ 
+ export const NewsAndEvents: React.FC = () => {
+   return (
+diff --git a/src/components/market/SectorHeatmap.tsx b/src/components/market/SectorHeatmap.tsx
+index c698695..ce08703 100644
+--- a/src/components/market/SectorHeatmap.tsx
++++ b/src/components/market/SectorHeatmap.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import { StockQuote } from '../../types/stock';
+-import { LayoutGrid, TrendingUp, TrendingDown } from 'lucide-react';
++import { LayoutGrid } from 'lucide-react';
+ 
+ interface SectorHeatmapProps {
+   stocks: StockQuote[];
+diff --git a/src/components/options/OptionChainView.tsx b/src/components/options/OptionChainView.tsx
+index 9ce89a5..8ea4d98 100644
+--- a/src/components/options/OptionChainView.tsx
++++ b/src/components/options/OptionChainView.tsx
+@@ -1,6 +1,6 @@
+ import React, { useState, useMemo } from 'react';
+ import { generateOptionChain } from '../../data/optionsData';
+-import { Zap, ShieldAlert, BarChart3, TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react';
++import { Zap } from 'lucide-react';
+ 
+ interface OptionChainViewProps {
+   symbol: string;
+diff --git a/src/components/portfolio/AssetAllocation.tsx b/src/components/portfolio/AssetAllocation.tsx
+index fd14988..8226dc5 100644
+--- a/src/components/portfolio/AssetAllocation.tsx
++++ b/src/components/portfolio/AssetAllocation.tsx
+@@ -1,8 +1,7 @@
+ import React from 'react';
+ import { PortfolioHolding } from '../../types/portfolio';
+ import { StockQuote } from '../../types/stock';
+-import { PieChart, ResponsiveContainer, Pie, Cell, Tooltip, Legend } from 'recharts';
+-import { ShieldCheck, AlertCircle } from 'lucide-react';
++import { PieChart, ResponsiveContainer, Pie, Cell, Tooltip } from 'recharts';
+ 
+ interface AssetAllocationProps {
+   holdings: PortfolioHolding[];
+@@ -34,7 +33,7 @@ export const AssetAllocation: React.FC<AssetAllocationProps> = ({ holdings, stoc
+   }));
+ 
+   const capData = Object.entries(capMap)
+-    .filter(([_, value]) => value > 0)
++    .filter(([, value]) => value > 0)
+     .map(([name, value]) => ({
+       name: `${name} Cap`,
+       value: Math.round(value),
+diff --git a/src/components/portfolio/PortfolioManager.tsx b/src/components/portfolio/PortfolioManager.tsx
+index cb9741c..12c29ba 100644
+--- a/src/components/portfolio/PortfolioManager.tsx
++++ b/src/components/portfolio/PortfolioManager.tsx
+@@ -9,8 +9,6 @@ import {
+   Briefcase, 
+   PlusCircle, 
+   Trash2, 
+-  TrendingUp, 
+-  TrendingDown, 
+   ShieldCheck, 
+   PieChart, 
+   Calculator, 
+diff --git a/src/components/portfolio/SipSimulator.tsx b/src/components/portfolio/SipSimulator.tsx
+index 880957a..7bccea7 100644
+--- a/src/components/portfolio/SipSimulator.tsx
++++ b/src/components/portfolio/SipSimulator.tsx
+@@ -1,6 +1,6 @@
+ import React, { useState } from 'react';
+ import { TaxEngine } from '../../services/taxEngine';
+-import { Calculator, TrendingUp, Sparkles } from 'lucide-react';
++import { Calculator, Sparkles } from 'lucide-react';
+ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+ 
+ export const SipSimulator: React.FC = () => {
+diff --git a/src/components/portfolio/TaxEstimator.tsx b/src/components/portfolio/TaxEstimator.tsx
+index ef80bb5..7413ad2 100644
+--- a/src/components/portfolio/TaxEstimator.tsx
++++ b/src/components/portfolio/TaxEstimator.tsx
+@@ -2,7 +2,7 @@ import React from 'react';
+ import { PortfolioHolding } from '../../types/portfolio';
+ import { StockQuote } from '../../types/stock';
+ import { TaxEngine } from '../../services/taxEngine';
+-import { Receipt, Info, ShieldAlert, CheckCircle2 } from 'lucide-react';
++import { Receipt, Info } from 'lucide-react';
+ 
+ interface TaxEstimatorProps {
+   holdings: PortfolioHolding[];
+diff --git a/src/components/screener/StockScreener.tsx b/src/components/screener/StockScreener.tsx
+index 8559292..ef447c0 100644
+--- a/src/components/screener/StockScreener.tsx
++++ b/src/components/screener/StockScreener.tsx
+@@ -1,7 +1,7 @@
+ import React, { useState } from 'react';
+ import { StockQuote } from '../../types/stock';
+ import { ScreenerFilterPreset } from '../../types/screener';
+-import { Filter, Sliders, CheckCircle2, TrendingUp, TrendingDown, ArrowUpRight } from 'lucide-react';
++import { Filter, CheckCircle2, ArrowUpRight } from 'lucide-react';
+ 
+ interface StockScreenerProps {
+   stocks: StockQuote[];
+@@ -48,8 +48,8 @@ export const StockScreener: React.FC<StockScreenerProps> = ({ stocks, onSelectSt
+   ];
+ 
+   const [activePreset, setActivePreset] = useState<string>('quality');
+-  const [minPe, setMinPe] = useState<number>(0);
+-  const [maxPe, setMaxPe] = useState<number>(150);
++  const minPe = 0;
++  const maxPe = 150;
+   const [minRoce, setMinRoce] = useState<number>(0);
+   const [selectedSector, setSelectedSector] = useState<string>('ALL');
+ 
+-- 
+2.43.0
+
