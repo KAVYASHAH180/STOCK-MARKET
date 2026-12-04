@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StockQuote } from '../../types/stock';
 import { AIInsightsEngine } from '../../services/aiInsightsEngine';
-import { Bot, Send, User, Sparkles, MessageSquare } from 'lucide-react';
+import { Bot, Send, User } from 'lucide-react';
 
 interface AiAssistantProps {
   activeStock: StockQuote;

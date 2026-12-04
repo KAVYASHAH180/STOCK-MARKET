@@ -1,6 +1,6 @@
 import React from 'react';
 import { BULK_BLOCK_DEALS, UPCOMING_CORPORATE_ACTIONS } from '../../data/institutionalFlows';
-import { Landmark, Calendar, ArrowUpRight, ArrowDownRight, Tag } from 'lucide-react';
+import { Landmark, Calendar } from 'lucide-react';
 
 interface DealsAndFilingsProps {
   symbol: string;

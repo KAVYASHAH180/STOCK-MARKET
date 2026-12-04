@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CompanyFinancials, FinancialStatementRow } from '../../types/stock';
 import { COMPANY_FINANCIALS } from '../../data/financialsData';
-import { Table, FileSpreadsheet, Download, ChevronRight } from 'lucide-react';
+import { FileSpreadsheet, ChevronRight } from 'lucide-react';
 
 interface FinancialsViewProps {
   symbol: string;
@@ -96,7 +96,6 @@ export const FinancialsView: React.FC<FinancialsViewProps> = ({ symbol }) => {
                   </td>
                   {financials.years.map(year => {
                     const val = row.values[year];
-                    const isPositive = typeof val === 'number' && val >= 0;
                     return (
                       <td
                         key={year}

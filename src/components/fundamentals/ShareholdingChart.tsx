@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShareholdingQuarter } from '../../types/stock';
 import { SHAREHOLDING_DATA } from '../../data/financialsData';
-import { PieChart, AlertTriangle, ShieldCheck, TrendingUp } from 'lucide-react';
+import { PieChart, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 
 interface ShareholdingChartProps {

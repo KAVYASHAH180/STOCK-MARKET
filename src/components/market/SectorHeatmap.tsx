@@ -1,6 +1,6 @@
 import React from 'react';
 import { StockQuote } from '../../types/stock';
-import { LayoutGrid, TrendingUp, TrendingDown } from 'lucide-react';
+import { LayoutGrid } from 'lucide-react';
 
 interface SectorHeatmapProps {
   stocks: StockQuote[];

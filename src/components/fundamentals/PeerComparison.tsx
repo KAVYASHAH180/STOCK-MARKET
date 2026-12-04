@@ -1,7 +1,7 @@
 import React from 'react';
 import { PeerCompany } from '../../types/stock';
 import { SECTOR_PEERS } from '../../data/financialsData';
-import { Users, ExternalLink, TrendingUp } from 'lucide-react';
+import { Users } from 'lucide-react';
 
 interface PeerComparisonProps {
   sector: string;

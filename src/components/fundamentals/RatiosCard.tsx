@@ -1,6 +1,6 @@
 import React from 'react';
 import { StockQuote } from '../../types/stock';
-import { ShieldCheck, AlertTriangle, TrendingUp, DollarSign, PieChart, Activity } from 'lucide-react';
+import { Activity } from 'lucide-react';
 
 interface RatiosCardProps {
   stock: StockQuote;

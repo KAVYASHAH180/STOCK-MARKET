@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { generateOptionChain } from '../../data/optionsData';
-import { Zap, ShieldAlert, BarChart3, TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react';
+import { Zap } from 'lucide-react';
 
 interface OptionChainViewProps {
   symbol: string;

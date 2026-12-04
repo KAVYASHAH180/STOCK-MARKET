@@ -3,7 +3,6 @@ import { StockQuote } from '../../types/stock';
 import { AIInsightsEngine } from '../../services/aiInsightsEngine';
 import { 
   Bot, 
-  Award, 
   TrendingUp, 
   ShieldCheck, 
   AlertTriangle, 

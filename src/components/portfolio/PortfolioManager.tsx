@@ -9,8 +9,6 @@ import {
   Briefcase, 
   PlusCircle, 
   Trash2, 
-  TrendingUp, 
-  TrendingDown, 
   ShieldCheck, 
   PieChart, 
   Calculator, 

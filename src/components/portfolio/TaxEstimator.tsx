@@ -2,7 +2,7 @@ import React from 'react';
 import { PortfolioHolding } from '../../types/portfolio';
 import { StockQuote } from '../../types/stock';
 import { TaxEngine } from '../../services/taxEngine';
-import { Receipt, Info, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Receipt, Info } from 'lucide-react';
 
 interface TaxEstimatorProps {
   holdings: PortfolioHolding[];

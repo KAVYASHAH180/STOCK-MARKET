@@ -1,6 +1,6 @@
 import React from 'react';
 import { GLOBAL_MARKETS, calculatePreMarketSentiment } from '../../data/globalMarkets';
-import { Globe, TrendingUp, TrendingDown, Compass, Fuel, IndianRupee } from 'lucide-react';
+import { Globe, TrendingUp, TrendingDown, Compass } from 'lucide-react';
 
 export const GlobalMarkets: React.FC = () => {
   const sentiment = calculatePreMarketSentiment();

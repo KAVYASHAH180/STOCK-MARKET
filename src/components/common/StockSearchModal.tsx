@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StockQuote } from '../../types/stock';
-import { Search, X, TrendingUp, TrendingDown, ArrowRight } from 'lucide-react';
+import { Search, X, TrendingUp, TrendingDown } from 'lucide-react';
 
 interface StockSearchModalProps {
   isOpen: boolean;

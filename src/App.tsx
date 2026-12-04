@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { StockQuote, MarketIndex } from './types/stock';
 import { PortfolioHolding } from './types/portfolio';
@@ -6,33 +6,39 @@ import { marketEngine, getIndianMarketStatus, MarketStatusInfo } from './service
 import { StorageService } from './services/storageService';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { LoginPage } from './pages/LoginPage';
-import { SignupPage } from './pages/SignupPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { IntroAnimation } from './components/intro/IntroAnimation';
-import { VoiceTerminalAssistant } from './components/voice/VoiceTerminalAssistant';
 import { Header, ActiveTab } from './components/common/Header';
 import { MarketTicker } from './components/common/MarketTicker';
 import { StockSearchModal } from './components/common/StockSearchModal';
-import { TradingChart } from './components/chart/TradingChart';
-import { RatiosCard } from './components/fundamentals/RatiosCard';
-import { FinancialsView } from './components/fundamentals/FinancialsView';
-import { PeerComparison } from './components/fundamentals/PeerComparison';
-import { ShareholdingChart } from './components/fundamentals/ShareholdingChart';
-import { DealsAndFilings } from './components/fundamentals/DealsAndFilings';
-import { OptionChainView } from './components/options/OptionChainView';
-import { StockScreener } from './components/screener/StockScreener';
-import { PortfolioManager } from './components/portfolio/PortfolioManager';
-import { HealthReportCard } from './components/ai/HealthReportCard';
-import { PatternScanner } from './components/ai/PatternScanner';
-import { AiAssistant } from './components/ai/AiAssistant';
-import { SectorHeatmap } from './components/market/SectorHeatmap';
-import { GlobalMarkets } from './components/market/GlobalMarkets';
-import { NewsAndEvents } from './components/market/NewsAndEvents';
 import { 
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
+
+// Code-split: heavy tabs, auth pages, and the intro load on demand.
+const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import('./pages/SignupPage').then(m => ({ default: m.SignupPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const IntroAnimation = lazy(() => import('./components/intro/IntroAnimation').then(m => ({ default: m.IntroAnimation })));
+const VoiceTerminalAssistant = lazy(() => import('./components/voice/VoiceTerminalAssistant').then(m => ({ default: m.VoiceTerminalAssistant })));
+const TradingChart = lazy(() => import('./components/chart/TradingChart').then(m => ({ default: m.TradingChart })));
+const RatiosCard = lazy(() => import('./components/fundamentals/RatiosCard').then(m => ({ default: m.RatiosCard })));
+const FinancialsView = lazy(() => import('./components/fundamentals/FinancialsView').then(m => ({ default: m.FinancialsView })));
+const PeerComparison = lazy(() => import('./components/fundamentals/PeerComparison').then(m => ({ default: m.PeerComparison })));
+const ShareholdingChart = lazy(() => import('./components/fundamentals/ShareholdingChart').then(m => ({ default: m.ShareholdingChart })));
+const DealsAndFilings = lazy(() => import('./components/fundamentals/DealsAndFilings').then(m => ({ default: m.DealsAndFilings })));
+const OptionChainView = lazy(() => import('./components/options/OptionChainView').then(m => ({ default: m.OptionChainView })));
+const StockScreener = lazy(() => import('./components/screener/StockScreener').then(m => ({ default: m.StockScreener })));
+const PortfolioManager = lazy(() => import('./components/portfolio/PortfolioManager').then(m => ({ default: m.PortfolioManager })));
+const HealthReportCard = lazy(() => import('./components/ai/HealthReportCard').then(m => ({ default: m.HealthReportCard })));
+const PatternScanner = lazy(() => import('./components/ai/PatternScanner').then(m => ({ default: m.PatternScanner })));
+const AiAssistant = lazy(() => import('./components/ai/AiAssistant').then(m => ({ default: m.AiAssistant })));
+const SectorHeatmap = lazy(() => import('./components/market/SectorHeatmap').then(m => ({ default: m.SectorHeatmap })));
+const GlobalMarkets = lazy(() => import('./components/market/GlobalMarkets').then(m => ({ default: m.GlobalMarkets })));
+const NewsAndEvents = lazy(() => import('./components/market/NewsAndEvents').then(m => ({ default: m.NewsAndEvents })));
+
+const PanelFallback: React.FC = () => (
+  <div className="flex items-center justify-center py-16 text-xs text-slate-500 animate-pulse">Loading…</div>
+);
 
 export const TerminalDashboard: React.FC = () => {
   const [stocks, setStocks] = useState<StockQuote[]>(marketEngine.getStocks());
@@ -256,6 +262,7 @@ export const TerminalDashboard: React.FC = () => {
 
         {/* Center Workspace (Tabs Content) */}
         <main className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 max-w-[1800px] w-full">
+          <Suspense fallback={<PanelFallback />}>
           {/* TAB 1: Trading Chart View */}
           {activeTab === 'chart' && (
             <div className="space-y-4">
@@ -352,6 +359,7 @@ export const TerminalDashboard: React.FC = () => {
               <NewsAndEvents />
             </div>
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -378,7 +386,8 @@ export const TerminalDashboard: React.FC = () => {
       />
 
       {/* Voice Command Assistant Modal */}
-      <VoiceTerminalAssistant
+      <Suspense fallback={null}>
+        <VoiceTerminalAssistant
         isOpen={isVoiceOpen}
         onClose={() => setIsVoiceOpen(false)}
         availableStocks={stocks}
@@ -386,10 +395,11 @@ export const TerminalDashboard: React.FC = () => {
         onSelectStock={handleSelectStock}
         onSwitchTab={setActiveTab}
         onFilterWatchlist={setWatchlistFilter}
-        onOpenSearchWithQuery={(q) => {
+        onOpenSearchWithQuery={() => {
           setIsSearchOpen(true);
         }}
       />
+      </Suspense>
     </div>
   );
 };
@@ -402,7 +412,10 @@ export const App: React.FC = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
-        {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
+        <Suspense fallback={null}>
+          {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
+        </Suspense>
+        <Suspense fallback={<PanelFallback />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -416,6 +429,7 @@ export const App: React.FC = () => {
             }
           />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

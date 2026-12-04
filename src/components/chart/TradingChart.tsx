@@ -16,7 +16,7 @@ import { LivePriceService } from '../../services/livePriceService';
 import { TechnicalEngine } from '../../services/technicalEngine';
 import { TimeframeSelector } from './TimeframeSelector';
 import { IndicatorControls, ActiveIndicators } from './IndicatorControls';
-import { TrendingUp, TrendingDown, Maximize2, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface TradingChartProps {
   stock: StockQuote;
@@ -25,11 +25,9 @@ interface TradingChartProps {
 export const TradingChart: React.FC<TradingChartProps> = ({ stock }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const rsiContainerRef = useRef<HTMLDivElement>(null);
-  const macdContainerRef = useRef<HTMLDivElement>(null);
 
   const chartRef = useRef<IChartApi | null>(null);
   const rsiChartRef = useRef<IChartApi | null>(null);
-  const macdChartRef = useRef<IChartApi | null>(null);
 
   const mainSeriesRef = useRef<ISeriesApi<'Candlestick' | 'Line' | 'Area'> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);

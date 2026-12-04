@@ -78,10 +78,27 @@ A professional-grade, high-performance real-time stock analysis and research pla
 
 ## 🛠️ Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, Lucide Icons, Recharts
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Lucide Icons, Recharts
 - **Charting**: TradingView Lightweight Charts (`lightweight-charts` v5)
-- **Data Engine**: Real-time tick generator & price simulation engine for NSE/BSE equities & indices
+- **3D intro**: Three.js via `@react-three/fiber` / `drei` (lazy-loaded, with a CSS fallback for no-WebGL / reduced-motion)
+- **Auth & storage**: Supabase (email + Google/GitHub OAuth, profiles & watchlists with Row Level Security — see `supabase/schema.sql`)
+- **Backend**: Vercel serverless functions in `/api` (`market-data`, `history`) proxying Yahoo Finance, so the browser never calls it directly
+- **Voice**: Browser Web Speech API for voice commands (`Ctrl/Cmd + M`)
 - **Tax Engine**: Indian Income Tax Act Sec 111A & 112A (Budget 2024-2025 rules)
+- **Testing**: Vitest
+
+---
+
+## 📡 Data Sources — What's Real and What Isn't
+
+| Module | Source |
+|---|---|
+| Quotes, indices, historical candles | **Real** — Yahoo Finance (NSE/BSE, ~15 min delayed), with hardcoded fallback values if the feed is unavailable |
+| Intraday ticks between syncs | **Simulated** by the in-app price engine |
+| Financial statements, shareholding, bulk/block deals, option chain, news, FII/DII, global markets | **Static sample data** in `src/data/` |
+| AI health score, pattern markers, "why did it move", research assistant | **Rule-based heuristics** (`aiInsightsEngine.ts`) — not an LLM |
+
+Treat everything outside the first row as illustrative.
 
 ---
 
@@ -95,8 +112,8 @@ A professional-grade, high-performance real-time stock analysis and research pla
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/YOUR_USERNAME/indian-stock-analyzer.git
-   cd indian-stock-analyzer
+   git clone https://github.com/KAVYASHAH180/STOCK-MARKET.git
+   cd STOCK-MARKET
    ```
 
 2. **Install dependencies:**
@@ -110,16 +127,35 @@ A professional-grade, high-performance real-time stock analysis and research pla
    ```
    Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-4. **Build for production:**
+4. **Configure environment variables** (needed for login/signup):
+   ```bash
+   cp .env.example .env
+   # then set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+   ```
+   Run `supabase/schema.sql` in your Supabase project's SQL editor to create the tables.
+
+5. **Build for production:**
    ```bash
    npm run build
    npm run preview
    ```
 
+### Scripts
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on port 3000, including the `/api` routes |
+| `npm run build` | Typecheck (`tsc -b`) + production build |
+| `npm run lint` | Lint with oxlint |
+| `npm test` | Run unit tests (Vitest) |
+
+### Deploying
+The repo is set up for Vercel: `vercel.json` rewrites `/api/*` to the serverless functions and everything else to the SPA. Add the two `VITE_SUPABASE_*` variables in the Vercel project settings.
+
 ---
 
 ## ⌨️ Shortcuts & Navigation
 - Press **`Ctrl + K`** (or **`Cmd + K`**) to open the fuzzy stock search palette across 100+ NSE/BSE listed companies.
+- Press **`Ctrl + M`** (or **`Cmd + M`**) to open the voice command assistant.
 - Click any peer stock or watchlist item to instantly load its full chart, financials, and option chain.
 
 ---

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TaxEngine } from '../../services/taxEngine';
-import { Calculator, TrendingUp, Sparkles } from 'lucide-react';
+import { Calculator, Sparkles } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 
 export const SipSimulator: React.FC = () => {

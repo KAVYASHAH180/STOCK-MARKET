@@ -1,7 +1,7 @@
 import React from 'react';
 import { MARKET_NEWS, ECONOMIC_CALENDAR } from '../../data/newsSentiment';
 import { RECENT_FII_DII_FLOWS } from '../../data/institutionalFlows';
-import { Newspaper, Calendar, Landmark, TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { Newspaper, Calendar, Landmark, Clock } from 'lucide-react';
 
 export const NewsAndEvents: React.FC = () => {
   return (

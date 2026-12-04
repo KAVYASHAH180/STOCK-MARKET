@@ -98,8 +98,8 @@ export class TechnicalEngine {
 
     let avgGain = gains / period;
     let avgLoss = losses / period;
-    let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-    let rsi = 100 - (100 / (1 + rs));
+    // No losses in the window means RSI is 100 by definition (avoid the rs=100 shortcut, which gives ~99.01).
+    let rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
 
     results.push({
       time: data[period].time,
@@ -114,8 +114,7 @@ export class TechnicalEngine {
       avgGain = (avgGain * (period - 1) + gain) / period;
       avgLoss = (avgLoss * (period - 1) + loss) / period;
 
-      rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-      rsi = 100 - (100 / (1 + rs));
+      rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
 
       results.push({
         time: data[i].time,
@@ -242,10 +241,8 @@ export class TechnicalEngine {
 
     const last = data[data.length - 1];
     const prev = data[data.length - 2];
-    const prev2 = data[data.length - 3];
 
     const bodyLast = Math.abs(last.close - last.open);
-    const bodyPrev = Math.abs(prev.close - prev.open);
     const rangeLast = last.high - last.low;
     const lowerWick = Math.min(last.open, last.close) - last.low;
     const upperWick = last.high - Math.max(last.open, last.close);

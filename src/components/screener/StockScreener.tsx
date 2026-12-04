@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StockQuote } from '../../types/stock';
 import { ScreenerFilterPreset } from '../../types/screener';
-import { Filter, Sliders, CheckCircle2, TrendingUp, TrendingDown, ArrowUpRight } from 'lucide-react';
+import { Filter, CheckCircle2, ArrowUpRight } from 'lucide-react';
 
 interface StockScreenerProps {
   stocks: StockQuote[];
@@ -48,8 +48,8 @@ export const StockScreener: React.FC<StockScreenerProps> = ({ stocks, onSelectSt
   ];
 
   const [activePreset, setActivePreset] = useState<string>('quality');
-  const [minPe, setMinPe] = useState<number>(0);
-  const [maxPe, setMaxPe] = useState<number>(150);
+  const minPe = 0;
+  const maxPe = 150;
   const [minRoce, setMinRoce] = useState<number>(0);
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
 

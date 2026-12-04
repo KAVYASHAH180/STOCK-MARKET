@@ -13,8 +13,7 @@ interface MarketTickerProps {
 export const MarketTicker: React.FC<MarketTickerProps> = ({ 
   indices, 
   onSelectIndex,
-  marketStatus,
-  isSimulating
+  marketStatus
 }) => {
   return (
     <div className="bg-[#0D111A] border-b border-[#1E293B] text-xs select-none overflow-x-auto py-1.5 px-3 flex items-center gap-6 whitespace-nowrap shadow-inner">

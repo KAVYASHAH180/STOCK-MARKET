@@ -1,8 +1,7 @@
 import React from 'react';
 import { PortfolioHolding } from '../../types/portfolio';
 import { StockQuote } from '../../types/stock';
-import { PieChart, ResponsiveContainer, Pie, Cell, Tooltip, Legend } from 'recharts';
-import { ShieldCheck, AlertCircle } from 'lucide-react';
+import { PieChart, ResponsiveContainer, Pie, Cell, Tooltip } from 'recharts';
 
 interface AssetAllocationProps {
   holdings: PortfolioHolding[];
@@ -34,7 +33,7 @@ export const AssetAllocation: React.FC<AssetAllocationProps> = ({ holdings, stoc
   }));
 
   const capData = Object.entries(capMap)
-    .filter(([_, value]) => value > 0)
+    .filter(([, value]) => value > 0)
     .map(([name, value]) => ({
       name: `${name} Cap`,
       value: Math.round(value),

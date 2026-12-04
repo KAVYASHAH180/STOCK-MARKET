@@ -1,8 +1,8 @@
 import React from 'react';
 import { StockQuote } from '../../types/stock';
 import { marketEngine } from '../../services/marketEngine';
-import { TechnicalEngine, DetectedPattern } from '../../services/technicalEngine';
-import { Sparkles, ArrowUpRight, ArrowDownRight, Target, Shield } from 'lucide-react';
+import { TechnicalEngine } from '../../services/technicalEngine';
+import { Sparkles, Target, Shield } from 'lucide-react';
 
 interface PatternScannerProps {
   stocks: StockQuote[];
