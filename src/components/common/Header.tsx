@@ -18,10 +18,13 @@ import {
   LogOut,
   ChevronDown,
   ShieldCheck,
-  Mic
+  Mic,
+  BarChart3,
+  Activity,
+  Compass
 } from 'lucide-react';
 
-export type ActiveTab = 'chart' | 'fundamentals' | 'options' | 'screener' | 'portfolio' | 'ai' | 'market';
+export type ActiveTab = 'chart' | 'fundamentals' | 'options' | 'screener' | 'portfolio' | 'ai' | 'market' | 'tmarkets' | 'tequity' | 'tgeo';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -60,6 +63,9 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'portfolio', label: 'Portfolio & Tax', icon: <Briefcase className="w-4 h-4" /> },
     { id: 'ai', label: 'AI Health Report', icon: <Bot className="w-4 h-4" /> },
     { id: 'market', label: 'Heatmap & News', icon: <Globe className="w-4 h-4" /> },
+    { id: 'tmarkets', label: 'Live Markets', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'tequity', label: 'Equity Candles', icon: <Activity className="w-4 h-4" /> },
+    { id: 'tgeo', label: 'Geopolitics', icon: <Compass className="w-4 h-4" /> },
   ];
 
   return (
