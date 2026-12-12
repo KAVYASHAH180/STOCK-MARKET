@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { G, f, sg, cl, CATCOL } from './data';
 import type { Q } from './data';
 import { LineChart, BarChart, Candles, GeoMap } from './charts';
@@ -44,9 +44,11 @@ export function Markets(c: Ctx) {
   );
 }
 
-export function Equity() {
-  const [sym, setSym] = useState(location.hash.split('/')[1] || 'IDFCFIRSTB.NS');
-  const [inp, setInp] = useState(sym);
+export function Equity({ symbol }: { symbol?: string }) {
+  const start = symbol ? symbol + '.NS' : location.hash.split('/')[1] || 'IDFCFIRSTB.NS';
+  const [sym, setSym] = useState(start);
+  const [inp, setInp] = useState(start);
+  useEffect(() => { if (symbol) { setSym(symbol + '.NS'); setInp(symbol + '.NS'); } }, [symbol]);
   const c = useCandles(sym);
   const first = c[0]?.[0], last = c[c.length - 1]?.[3];
   const d = last && first ? last - first : 0;
