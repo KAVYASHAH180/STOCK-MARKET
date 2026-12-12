@@ -361,25 +361,18 @@ export const TerminalDashboard: React.FC = () => {
               <NewsAndEvents />
             </div>
           )}
+
+          {/* TAB 8: Live Markets (real data charts) */}
+          {activeTab === 'tmarkets' && <EmbeddedView view="markets" />}
+
+          {/* TAB 9: Equity Candles (follows the selected watchlist stock) */}
+          {activeTab === 'tequity' && <EmbeddedView view="equity" symbol={activeStock.symbol} />}
+
+          {/* TAB 10: Geopolitics (world events map) */}
+          {activeTab === 'tgeo' && <EmbeddedView view="geo" />}
           </Suspense>
         </main>
       </div>
-      
-      {activeTab === 'market' && (
-  <div className="space-y-4">
-    <GlobalMarkets />
-    <SectorHeatmap
-      stocks={stocks}
-      onSelectStock={stock => {
-        handleSelectStock(stock);
-        setActiveTab('chart');
-      }}
-    />
-    <NewsAndEvents />
-    <EmbeddedView view="markets" />
-    <EmbeddedView view="geo" />
-  </div>
-)}
 
       {/* Footer & SEBI Educational Disclaimer */}
       <footer className="bg-[#0B0E14] border-t border-[#1E293B] px-4 py-3 text-center text-xs text-slate-500 flex items-center justify-between flex-wrap gap-2">
@@ -438,13 +431,13 @@ export const App: React.FC = () => {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route
-  path="/terminal"
-  element={
-    <ProtectedRoute>
-      <TerminalApp />
-    </ProtectedRoute>
-  }
-/>
+            path="/terminal"
+            element={
+              <ProtectedRoute>
+                <TerminalApp />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route
             path="/*"
