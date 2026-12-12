@@ -36,6 +36,7 @@ const AiAssistant = lazy(() => import('./components/ai/AiAssistant').then(m => (
 const SectorHeatmap = lazy(() => import('./components/market/SectorHeatmap').then(m => ({ default: m.SectorHeatmap })));
 const GlobalMarkets = lazy(() => import('./components/market/GlobalMarkets').then(m => ({ default: m.GlobalMarkets })));
 const NewsAndEvents = lazy(() => import('./components/market/NewsAndEvents').then(m => ({ default: m.NewsAndEvents })));
+const EmbeddedView = lazy(() => import('./terminal/EmbeddedView'));
 
 const PanelFallback: React.FC = () => (
   <div className="flex items-center justify-center py-16 text-xs text-slate-500 animate-pulse">Loading…</div>
@@ -363,6 +364,22 @@ export const TerminalDashboard: React.FC = () => {
           </Suspense>
         </main>
       </div>
+      
+      {activeTab === 'market' && (
+  <div className="space-y-4">
+    <GlobalMarkets />
+    <SectorHeatmap
+      stocks={stocks}
+      onSelectStock={stock => {
+        handleSelectStock(stock);
+        setActiveTab('chart');
+      }}
+    />
+    <NewsAndEvents />
+    <EmbeddedView view="markets" />
+    <EmbeddedView view="geo" />
+  </div>
+)}
 
       {/* Footer & SEBI Educational Disclaimer */}
       <footer className="bg-[#0B0E14] border-t border-[#1E293B] px-4 py-3 text-center text-xs text-slate-500 flex items-center justify-between flex-wrap gap-2">
