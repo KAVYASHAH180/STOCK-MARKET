@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
+import TerminalApp from './terminal/TerminalApp';
 
 // Code-split: heavy tabs, auth pages, and the intro load on demand.
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
@@ -419,6 +420,14 @@ export const App: React.FC = () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route
+  path="/terminal"
+  element={
+    <ProtectedRoute>
+      <TerminalApp />
+    </ProtectedRoute>
+  }
+/>
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route
             path="/*"
