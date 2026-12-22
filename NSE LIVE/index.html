@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NSE live analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#14213d;--mute:#5d6980;--line:#dbe0e8;--accent:#0f766e;--up:#15803d;--down:#c0262d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1424;--card:#131e33;--ink:#e6ebf5;--mute:#93a0ba;--line:#263451;--accent:#2dd4bf;--up:#4ade80;--down:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main{max-width:1280px;margin:auto;padding:12px 16px}header{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.search{position:relative;flex:1;min-width:220px}input{width:100%;padding:11px 14px;font:inherit;background:var(--card);color:inherit;border:1px solid var(--line);border-radius:8px}
+#results{position:absolute;z-index:9;left:0;right:0;background:var(--card);box-shadow:0 8px 24px #0004;max-height:320px;overflow:auto}
+#results button{display:block;width:100%;text-align:left;border:0;border-radius:0}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:700}:focus-visible{outline:2px solid var(--accent)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.quote{justify-content:space-between;margin-bottom:12px}
+h1{font-size:18px;margin:0}#price{font-size:36px;font-weight:700}#chg{font-size:16px}.up{color:var(--up)}.down{color:var(--down)}
+#err:not(:empty){border-left:4px solid var(--down);background:var(--card);padding:10px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}@media(max-width:850px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}#chart{height:480px}
+h2{font-size:14px;margin:12px 0 2px;color:var(--accent)}h2:first-child{margin-top:0}
+.r{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:6px 0}.r b{text-align:right}.r small{grid-column:1/-1;color:var(--mute)}
+p.note{color:var(--mute);font-size:12px}
+</style>
+<header><div class="search"><input id="q" placeholder="Search a stock or index, e.g. RELIANCE" autocomplete="off" aria-label="Search symbol"><div id="results"></div></div><nav id="picks" class="row" aria-label="Quick picks"></nav></header>
+<main><div id="err" role="alert"></div>
+<div class="row quote"><div><h1 id="name">Choose a symbol to begin</h1><span id="price"></span> <span id="chg"></span></div><div id="tfs" class="row" aria-label="Timeframe"></div></div>
+<div class="grid"><section><div id="toggles" class="row" aria-label="Chart lines"></div><div id="chart"></div><p class="note" id="asof"></p></section>
+<section><div id="t">Readings appear here.</div><p class="note">Describes price and indicators. Not buy or sell advice.</p></section></div><section style="margin-top:12px"><div class="row quote"><h2>Sector momentum (Nifty 500, daily)</h2><button id="scan">Run scan</button></div><p id="scaninfo" class="note">Ranks the 3 strongest sectors by 15-day median return. Takes a few minutes.</p><div style="overflow:auto"><table id="leaders" style="width:100%;text-align:left"></table></div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/indicators.js"></script><script>
+const $=id=>document.getElementById(id);let key,tf='5m',run=0,seq=0,fit=true;
+const get=async u=>{const r=await fetch(u),j=await r.json();if(!r.ok)throw Error(j.error);return j;};
+const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent&&parent.append(e);return e;};
+const chart=LightweightCharts.createChart($('chart'),{autoSize:true,layout:{background:{color:'transparent'},textColor:'#8591a8'},grid:{vertLines:{color:'#8882'},horzLines:{color:'#8882'}},timeScale:{timeVisible:true}});
+const bars=chart.addCandlestickSeries(),L={};
+for(const [n,c] of [['SMA 20','#d97706'],['SMA 50','#2563eb'],['SMA 200','#9333ea'],['Bollinger','#64748b'],['VWAP','#db2777']]){
+ L[n]=(n==='Bollinger'?[0,1]:[0]).map(()=>chart.addLineSeries({color:c,lineWidth:1,priceLineVisible:false,lastValueVisible:false}));
+ const b=el('button',n,$('toggles'));b.style.borderBottom='3px solid '+c;let on=true;b.title='Show or hide '+n;
+ b.onclick=()=>{on=!on;b.style.opacity=on?1:.4;L[n].forEach(s=>s.applyOptions({visible:on}));};}
+for(const t of ['1m','5m','15m','1h','1D']){const b=el('button',t,$('tfs'));b.ariaPressed=t===tf;
+ b.onclick=()=>{tf=t;for(const x of $('tfs').children)x.ariaPressed=x===b;reset();};}
+function choose(x){key=x.key;$('name').textContent=`${x.name} (${x.symbol})`;$('q').value='';$('results').replaceChildren();seq++;
+ for(const b of $('picks').children)b.ariaPressed=b.textContent===x.symbol;reset();}
+const search=v=>get('/api/search?q='+encodeURIComponent(v));
+async function pick(s){try{const x=(await search(s)).find(x=>x.symbol===s);if(!x)throw Error(s+' not found. Use search instead.');choose(x);}catch(e){$('err').textContent=e.message;}}
+for(const s of ['NIFTY','BANKNIFTY','RELIANCE','TCS','HDFCBANK','INFY'])el('button',s,$('picks')).onclick=()=>pick(s);
+$('q').oninput=async()=>{const id=++seq,v=$('q').value.trim();if(!v)return $('results').replaceChildren();
+ try{const f=await search(v);if(id!==seq)return;$('results').replaceChildren();
+  for(const x of f)el('button',`${x.symbol}  ${x.name}`,$('results')).onclick=()=>choose(x);
+  if(!f.length)el('p','No matching symbol',$('results'));}catch(e){$('err').textContent=e.message;}};
+$('q').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click();if(e.key==='Escape')$('results').replaceChildren();};
+function reset(){run++;fit=true;bars.setData([]);Object.values(L).flat().forEach(s=>s.setData([]));$('t').textContent='Loading…';for(const i of ['price','chg','asof','err'])$(i).textContent='';load();quote();}
+const time=ts=>Date.parse(ts)/1000+19800;
+async function load(){if(!key)return;const id=run;
+ try{const d=await get(`/api/candles?key=${encodeURIComponent(key)}&tf=${tf}`);if(id!==run)return;
+  bars.setData(d.map(x=>({...x,time:time(x.ts)})));
+  const c=d.map(x=>x.close),b=Ind.bollinger(c),intraday=tf!=='1D';
+  const s={'SMA 20':[Ind.sma(c,20)],'SMA 50':[Ind.sma(c,50)],'SMA 200':[Ind.sma(c,200)],Bollinger:[b.up,b.lo],VWAP:[intraday?Ind.vwap(d):[]]};
+  for(const n in L)L[n].forEach((line,j)=>line.setData(s[n][j].flatMap((v,i)=>v==null?[]:[{time:time(d[i].ts),value:v}])));
+  if(fit){chart.timeScale().fitContent();fit=false;}
+  const len={'1m':60,'5m':300,'15m':900,'1h':3600,'1D':55800}[tf]*1000;
+  const done=d.filter(x=>{let end=Date.parse(x.ts)+len;if(intraday)end=Math.min(end,Date.parse(x.ts.slice(0,10)+'T15:30:00+05:30'));return end<=Date.now();});
+  if(!done.length){$('t').textContent='No completed candles yet.';return;}
+  const k=done.map(x=>x.close),i=k.length-1,p=k[i],at=a=>a[i],m=Ind.macd(k),bb=Ind.bollinger(k),out=document.createDocumentFragment();
+  const add=(n,v,note)=>{const r=el('div','',out);r.className='r';el('span',n,r);el('b',v==null?'Not enough data':v.toFixed(2),r);if(v!=null)el('small',note(v),r);};
+  const vs=v=>p>v?'Close is above':p<v?'Close is below':'Close is at';
+  el('h2','Trend',out);
+  for(const n of [20,50,200])add('SMA '+n,at(Ind.sma(k,n)),vs);
+  for(const n of [9,21])add('EMA '+n,at(Ind.ema(k,n)),vs);
+  if(intraday)add('VWAP',at(Ind.vwap(done)),vs);
+  el('h2','Momentum',out);
+  add('RSI 14',at(Ind.rsi(k)),v=>v>70?'Above 70 (overbought zone)':v<30?'Below 30 (oversold zone)':'Between 30 and 70');
+  add('MACD (12, 26)',at(m.line),v=>at(m.signal)==null?'':v>at(m.signal)?'Above signal line':'At or below signal line');
+  add('MACD signal (9)',at(m.signal),()=>'');
+  el('h2','Volatility',out);
+  add('Bollinger upper (20, 2)',at(bb.up),v=>p>v?'Close is above the band':'Close is within or below');
+  add('Bollinger lower (20, 2)',at(bb.lo),v=>p<v?'Close is below the band':'Close is within or above');
+  add('ATR 14',at(Ind.atr(done)),v=>(v/p*100).toFixed(2)+'% of price');
+  $('t').replaceChildren(out);
+  $('asof').textContent=`Readings use the completed candle starting ${done[i].ts.slice(0,16).replace('T',' ')} IST, close ${p}`;
+  $('err').textContent='';
+ }catch(e){if(id===run)$('err').textContent='Candles are not updating, so the chart and readings may be old. '+e.message;}}
+async function quote(){if(!key)return;const id=run;
+ try{const x=await get('/api/quote?key='+encodeURIComponent(key));if(id!==run)return;const d=x.last_price-x.cp;
+  $('price').textContent='₹'+x.last_price.toFixed(2);$('chg').textContent=`${d>=0?'▲ +':'▼ '}${d.toFixed(2)} (${(d/x.cp*100).toFixed(2)}%)`;$('chg').className=d>=0?'up':'down';}
+ catch(e){if(id===run){$('price').textContent='Price unavailable';$('chg').textContent='';$('err').textContent=e.message;}}}
+async function sectors(start){
+ try{const j=await get('/api/sectors'+(start?'?start=1':''));$('scan').disabled=j.state==='running';
+  if(j.state==='running'){$('scaninfo').textContent=`Scanning ${j.done} of ${j.total||500}…`;return setTimeout(sectors,2000);}
+  if(j.state==='error')return $('scaninfo').textContent=j.error;
+  if(j.state!=='done')return;
+  $('scaninfo').textContent=`Daily close of ${j.asof}. ${j.loaded} of ${j.total} stocks loaded. Leading: `+j.sectors.map(x=>`${x.name} ${(x.ret*100).toFixed(1)}%`).join(', ')+'. Levels are rule outputs, not advice.';
+  const t=$('leaders');t.replaceChildren();const tr=cells=>{const r=t.insertRow();cells.forEach(v=>r.insertCell().textContent=v);return r;};
+  tr(['Stock','Sector','15 days','Close','Stop (SMA 50)','Target 1','Risk rule']);
+  for(const x of j.rows){const r=tr(['',x.sector,(x.ret*100).toFixed(1)+'%',x.close.toFixed(2),x.stop.toFixed(2),x.t1.toFixed(2),x.passes?'Passes':'Fails']);el('button',x.symbol,r.cells[0]).onclick=()=>{pick(x.symbol);scrollTo(0,0);};}
+  if(!j.rows.length)tr(['No stock matches the rules today']);
+ }catch(e){$('scaninfo').textContent=e.message;$('scan').disabled=false;}}
+$('scan').onclick=()=>sectors(true);sectors();
+const loop=(f,ms)=>async function go(){await f();setTimeout(go,ms);};
+loop(quote,2000)();loop(load,15000)();pick('NIFTY');
+</script></html>
